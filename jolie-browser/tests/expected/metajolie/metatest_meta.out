@@ -1,0 +1,47 @@
+=== getMetaData
+root
+├─── input
+│	├─── protocol:string = "sodep"
+│	├─── interfaces
+│	│	╰─── name:string = "CalcIface"
+│	├─── name:string = "In"
+│	╰─── location:string = "socket://localhost:8123"
+├─── interfaces
+│	├─── operations[0]
+│	│	├─── operation_name:string = "log"
+│	│	├─── input:string = "string"
+│	│	╰─── documentation:string = ""
+│	├─── operations[1]
+│	│	├─── operation_name:string = "twice"
+│	│	├─── output:string = "int"
+│	│	├─── input:string = "Req"
+│	│	╰─── documentation:string = ""
+│	├─── documentation:string = ""
+│	╰─── name:string = "CalcIface"
+├─── types
+│	├─── documentation:string = ""
+│	├─── name:string = "Req"
+│	╰─── type
+│		├─── root_type
+│		│	╰─── void_type:bool = true
+│		├─── sub_type[0]
+│		│	├─── documentation:string = ""
+│		│	├─── name:string = "x"
+│		│	├─── type
+│		│	│	╰─── root_type
+│		│	│		╰─── int_type:bool = true
+│		│	╰─── cardinality
+│		│		├─── min:int = 1
+│		│		╰─── max:int = 1
+│		╰─── sub_type[1]
+│			├─── documentation:string = ""
+│			├─── name:string = "tag"
+│			├─── type
+│			│	╰─── root_type
+│			│		╰─── string_type:bool = true
+│			╰─── cardinality
+│				├─── min:int = 0
+│				╰─── max:int = 1
+╰─── service
+	╰─── name:string = "Calc"
+

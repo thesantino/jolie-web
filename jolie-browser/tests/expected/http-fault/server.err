@@ -1,0 +1,5 @@
+Nov 30, 2026 6:36:04 PM server.ol
+INFO: [server.ol] Thrown unhandled fault: TestFault
+Source location: C:\Users\onitn\AppData\Local\Temp\jolie-test-iQfpG2\server.ol:23
+Content (if any):string = "boom: x"
+

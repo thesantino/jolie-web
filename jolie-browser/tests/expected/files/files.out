@@ -1,0 +1,10 @@
+mkdir: true
+exists: true, isDirectory(ftest): true
+read: hello file
+after append: hello file + more
+json roundtrip: name=Jolie n=7
+ini: port=8080 host=localhost
+mime: text/plain / application/octet-stream
+list count: 3
+delete: true, exists after: false
+deleteDir: true

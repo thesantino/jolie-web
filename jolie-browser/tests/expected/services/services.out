@@ -1,0 +1,37 @@
+PASS length
+PASS startsWith
+PASS endsWith
+PASS contains
+PASS indexOf
+PASS substring
+PASS trim
+PASS toLowerCase
+PASS toUpperCase
+PASS leftPad
+PASS rightPad
+PASS join
+PASS replaceAll
+PASS replaceFirst
+PASS match
+PASS find
+PASS split
+PASS splitByLength
+PASS sort
+PASS urlEncode
+PASS urlDecode
+PASS uuid length
+root:string = "abcdef"
+╰─── length:int = 2
+
+PASS abs
+PASS pi
+PASS round
+PASS pow
+PASS summation
+PASS random in [0,1)
+json: {"name":"Jolie","age":7}
+PASS getJsonString
+PASS getJsonValue
+PASS getCurrentTimeMillis
+PASS sleep 200ms
+--- 32 passed, 0 failed ---

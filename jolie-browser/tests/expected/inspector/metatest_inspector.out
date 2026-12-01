@@ -1,0 +1,72 @@
+=== inspectPorts
+root
+├─── referredTypes
+│	├─── name:string = "Req"
+│	╰─── type
+│		├─── untypedFields:bool = false
+│		├─── documentation:string = ""
+│		├─── nativeType:string = "void"
+│		├─── fields[0]
+│		│	├─── name:string = "x"
+│		│	├─── range
+│		│	│	├─── min:int = 1
+│		│	│	╰─── max:int = 1
+│		│	╰─── type
+│		│		├─── untypedFields:bool = false
+│		│		├─── documentation:string = ""
+│		│		╰─── nativeType:string = "int"
+│		╰─── fields[1]
+│			├─── name:string = "tag"
+│			├─── range
+│			│	├─── min:int = 0
+│			│	╰─── max:int = 1
+│			╰─── type
+│				├─── untypedFields:bool = false
+│				├─── documentation:string = ""
+│				╰─── nativeType:string = "string"
+├─── outputPorts (empty array)
+╰─── inputPorts
+	├─── protocol:string = "sodep"
+	├─── interfaces
+	│	├─── operations[0]
+	│	│	├─── responseType:string = "int"
+	│	│	├─── requestType:string = "Req"
+	│	│	├─── documentation:string = ""
+	│	│	╰─── name:string = "twice"
+	│	├─── operations[1]
+	│	│	├─── requestType:string = "string"
+	│	│	├─── documentation:string = ""
+	│	│	╰─── name:string = "log"
+	│	├─── documentation:string = ""
+	│	╰─── name:string = "CalcIface"
+	├─── documentation:string = ""
+	├─── name:string = "In"
+	╰─── location:string = "socket://localhost:8123"
+
+=== inspectTypes
+root
+╰─── types
+	├─── name:string = "Req"
+	╰─── type
+		├─── untypedFields:bool = false
+		├─── documentation:string = ""
+		├─── nativeType:string = "void"
+		├─── fields[0]
+		│	├─── name:string = "x"
+		│	├─── range
+		│	│	├─── min:int = 1
+		│	│	╰─── max:int = 1
+		│	╰─── type
+		│		├─── untypedFields:bool = false
+		│		├─── documentation:string = ""
+		│		╰─── nativeType:string = "int"
+		╰─── fields[1]
+			├─── name:string = "tag"
+			├─── range
+			│	├─── min:int = 0
+			│	╰─── max:int = 1
+			╰─── type
+				├─── untypedFields:bool = false
+				├─── documentation:string = ""
+				╰─── nativeType:string = "string"
+

@@ -1,0 +1,11 @@
+converter base64: aMOpbGxv
+converter roundtrip: héllo
+html escaped: &lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&lt;/a&gt;
+html unescaped: <a href="x">Tom & Jerry</a>
+md5(hello): 5d41402abc4b2a76b9719d911017c592
+queue created=true size=2 poll=first
+semaphore released=true acquired=true
+secureRandom 16 bytes -> base64 length 24, token length 36
+uri expand: /users/42?q=a%20b
+uri match: true id=42
+zip of one entry -> base64 length 176

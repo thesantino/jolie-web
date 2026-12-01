@@ -18,9 +18,9 @@ across machines through a small relay, and with Jolie on the JVM through the rel
 
 From the root of the Jolie repository:
 
-    mvn install -DskipTests -pl '!jolie-cli'                       # once: the upstream modules into ~/.m2
-    mvn -pl jolie-browser -DskipTests process-classes              # development build
-    mvn -pl jolie-browser -DskipTests -Prelease process-classes    # release build
+    mvn install -DskipTests -pl '!test'                                  # once: the upstream modules into ~/.m2
+    mvn -f jolie-browser/pom.xml -DskipTests process-classes             # development build
+    mvn -f jolie-browser/pom.xml -DskipTests -Prelease process-classes   # release build
 
 The runnable page is assembled in `jolie-browser/target/teavm-js/`: `classes.js` (TeaVM output),
 `index.html`, `worker.js`, `fastTimeout.js`, the standard library's `.iol` files and `packages/`.
@@ -29,8 +29,6 @@ The development build is readable JavaScript with debug information and source m
 DevTools (about 22 MB). The release build is obfuscated and without debug information: about 5.8 MB,
 718 KB compressed with brotli. Both pass the same tests. The TeaVM settings are properties at the top of
 `pom.xml` and can be overridden on the command line, e.g. `-Dbrowser.optimizationLevel=ADVANCED`.
-
-Do not use `-am`: it would rebuild `jolie-cli`, whose own TeaVM step fails.
 
 ## Run
 

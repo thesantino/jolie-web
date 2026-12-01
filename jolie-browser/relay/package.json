@@ -1,0 +1,13 @@
+{
+    "name": "jolie-browser-relay",
+    "private": true,
+    "description": "Connects Jolie programs running in browsers on different machines, and bridges them to TCP hosts",
+    "main": "relay.js",
+    "scripts": {
+        "start": "node relay.js",
+        "test": "node test.js"
+    },
+    "dependencies": {
+        "ws": "^8.18.0"
+    }
+}

@@ -1,0 +1,85 @@
+{
+    "defaults": {
+        "timeout": 300000
+    },
+    "tests": [
+        {
+            "name": "startup",
+            "description": "the smallest program: measured from the outside",
+            "programs": [
+                {
+                    "file": "bench/startup.ol"
+                }
+            ],
+            "startup": true
+        },
+        {
+            "name": "compute",
+            "description": "arithmetic, strings, value trees",
+            "programs": [
+                {
+                    "file": "bench/compute.ol"
+                }
+            ]
+        },
+        {
+            "name": "services",
+            "description": "Java service calls, JSON conversion",
+            "programs": [
+                {
+                    "file": "bench/services.ol"
+                }
+            ]
+        },
+        {
+            "name": "files",
+            "description": "writing, reading and deleting 200 small files",
+            "programs": [
+                {
+                    "file": "bench/files.ol"
+                }
+            ]
+        },
+        {
+            "name": "embedded",
+            "description": "calls to an embedded Jolie service through a local port. The file has two services: the jolie command must be told which one to run, the browser build always runs Main",
+            "programs": [
+                {
+                    "file": "bench/embedded.ol",
+                    "jvmArgs": [
+                        "--service",
+                        "Main"
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "sodep",
+            "description": "500 round trips over sodep",
+            "programs": [
+                {
+                    "file": "cases/sodep/sodep_server.ol",
+                    "background": true,
+                    "port": 8090
+                },
+                {
+                    "file": "bench/sodep_client.ol"
+                }
+            ]
+        },
+        {
+            "name": "http",
+            "description": "200 round trips over http/json",
+            "programs": [
+                {
+                    "file": "cases/http/server.ol",
+                    "background": true,
+                    "port": 8080
+                },
+                {
+                    "file": "bench/http_client.ol"
+                }
+            ]
+        }
+    ]
+}

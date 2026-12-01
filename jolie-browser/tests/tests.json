@@ -1,0 +1,154 @@
+{
+    "defaults": {
+        "compare": "tree",
+        "streams": [
+            "stdout"
+        ],
+        "timeout": 60000
+    },
+    "normalize": [],
+    "tests": [
+        {
+            "name": "services",
+            "description": "32 checks on StringUtils, Math, JsonUtils, Runtime (copy your services.ol here)",
+            "programs": [
+                {
+                    "file": "cases/services/services.ol"
+                }
+            ]
+        },
+        {
+            "name": "services2",
+            "description": "Converter, HTMLUtils, MessageDigest, QueueUtils, SemaphoreUtils, SecurityUtils, UriTemplates, ZipUtils",
+            "programs": [
+                {
+                    "file": "cases/services/services2.ol"
+                }
+            ]
+        },
+        {
+            "name": "files",
+            "description": "FileService and IniUtils on the in-memory file system",
+            "programs": [
+                {
+                    "file": "cases/files/files.ol"
+                }
+            ]
+        },
+        {
+            "name": "persistence",
+            "description": "a file written by one program is read by the next one (OPFS in the browser)",
+            "programs": [
+                {
+                    "file": "cases/persistence/write.ol"
+                },
+                {
+                    "file": "cases/persistence/read.ol"
+                }
+            ]
+        },
+        {
+            "name": "console",
+            "description": "readLine and registerForInput on standard input. Recorded by hand: with input piped in, System.console() is null on the JVM, so readLine fails there; the expected output is that of an interactive run",
+            "programs": [
+                {
+                    "file": "cases/console/console_input.ol",
+                    "stdin": "Ada\nhello\nquit\n"
+                }
+            ],
+            "record": false
+        },
+        {
+            "name": "sodep",
+            "description": "nested data, typed fault, reuse after fault, parallel calls",
+            "programs": [
+                {
+                    "file": "cases/sodep/sodep_server.ol",
+                    "background": true,
+                    "port": 8090
+                },
+                {
+                    "file": "cases/sodep/sodep_client.ol"
+                }
+            ]
+        },
+        {
+            "name": "http-echo",
+            "programs": [
+                {
+                    "file": "cases/http/server.ol",
+                    "background": true,
+                    "port": 8080
+                },
+                {
+                    "file": "cases/http/client_echo.ol"
+                }
+            ]
+        },
+        {
+            "name": "http-fault",
+            "description": "http/json does not carry typed faults, on the JVM neither",
+            "programs": [
+                {
+                    "file": "cases/http/server.ol",
+                    "background": true,
+                    "port": 8080
+                },
+                {
+                    "file": "cases/http/client_fault.ol"
+                }
+            ]
+        },
+        {
+            "name": "http-concurrent",
+            "programs": [
+                {
+                    "file": "cases/http/server.ol",
+                    "background": true,
+                    "port": 8080
+                },
+                {
+                    "file": "cases/http/client_concurrent.ol"
+                }
+            ]
+        },
+        {
+            "name": "http-template",
+            "description": "exercises joda-time and handy-uri-templates (the server warns about /echo)",
+            "programs": [
+                {
+                    "file": "cases/http/server.ol",
+                    "background": true,
+                    "port": 8080
+                },
+                {
+                    "file": "cases/http/client_template.ol"
+                }
+            ]
+        },
+        {
+            "name": "metajolie",
+            "description": "getMetaData; children come out in a different order than on the JVM",
+            "programs": [
+                {
+                    "file": "cases/meta/metatest_meta.ol"
+                }
+            ]
+        },
+        {
+            "name": "inspector",
+            "description": "inspectPorts and inspectTypes; children, and the elements of the operations array, come out in a different order than on the JVM",
+            "programs": [
+                {
+                    "file": "cases/meta/metatest_inspector.ol"
+                }
+            ],
+            "normalize": [
+                {
+                    "match": "\\[\\d+\\]",
+                    "replace": "[]"
+                }
+            ]
+        }
+    ]
+}

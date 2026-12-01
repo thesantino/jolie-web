@@ -1,0 +1,14 @@
+{
+    "name": "jolie-browser-tests",
+    "private": true,
+    "description": "Runs the Jolie test programs in the browser build, compares them with the JVM, and benchmarks both",
+    "scripts": {
+        "record": "node record-jvm.js",
+        "test": "node run-browser.js",
+        "selftest": "node --test lib/compare.test.js",
+        "bench": "node bench.js"
+    },
+    "devDependencies": {
+        "playwright": "^1.48.0"
+    }
+}

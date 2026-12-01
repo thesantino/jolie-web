@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.jolie-lang</groupId>
+        <artifactId>distribution</artifactId>
+        <relativePath>../pom.xml</relativePath>
+        <version>1.0.0</version>
+    </parent>
+    <groupId>org.jolie-lang</groupId>
+    <artifactId>jolie-browser</artifactId>
+    <version>${jolie.version}</version>
+    <packaging>jar</packaging>
+    <name>jolie-browser</name>
+    <description>The Jolie interpreter compiled to JavaScript with TeaVM, to run Jolie programs in the
+        browser.</description>
+    <url>${jolie.url}</url>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+        <teavm.version>0.16.0</teavm.version>
+
+        <!--
+            Development build (the default): readable JavaScript, with debug information and source
+            maps, for debugging in the browser's DevTools. The release profile below produces the
+            build to deploy and to measure. Any of these can also be set on the command line, e.g.
+            -Dbrowser.optimizationLevel=ADVANCED.
+        -->
+        <browser.minifying>false</browser.minifying>
+        <browser.debugInformation>true</browser.debugInformation>
+        <browser.sourceMaps>true</browser.sourceMaps>
+        <browser.optimizationLevel>SIMPLE</browser.optimizationLevel>
+    </properties>
+
+    <profiles>
+        <!--
+            Release build: mvn -pl jolie-browser -DskipTests -Prelease process-classes
+            Obfuscated (short names) and without debug information or source maps.
+        -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <browser.minifying>true</browser.minifying>
+                <browser.debugInformation>false</browser.debugInformation>
+                <browser.sourceMaps>false</browser.sourceMaps>
+            </properties>
+        </profile>
+    </profiles>
+
+    <build>
+        <plugins>
+            <!-- Compiles the interpreter and the compatibility layer to target/teavm-js/classes.js -->
+            <plugin>
+                <groupId>org.teavm</groupId>
+                <artifactId>teavm-maven-plugin</artifactId>
+                <version>${teavm.version}</version>
+                <executions>
+                    <execution>
+                        <id>compile-jolie-js</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>jolie.JolieJS</mainClass>
+                            <targetType>JAVASCRIPT</targetType>
+                            <targetDirectory>${project.build.directory}/teavm-js</targetDirectory>
+                            <jsModuleType>ES2015</jsModuleType>
+                            <optimizationLevel>${browser.optimizationLevel}</optimizationLevel>
+                            <minifying>${browser.minifying}</minifying>
+                            <debugInformationGenerated>${browser.debugInformation}</debugInformationGenerated>
+                            <sourceMapsGenerated>${browser.sourceMaps}</sourceMapsGenerated>
+                            <properties>
+                                <!-- TimeZone.getDefault() is the browser's time zone -->
+                                <java.util.TimeZone.autodetect>true</java.util.TimeZone.autodetect>
+                            </properties>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                Assembles the runnable page in target/teavm-js, next to classes.js: the page sources
+                (web/), and the Jolie standard library from the repository: the include files, served
+                next to index.html, and the packages, served under /packages (the package path of
+                JolieJS).
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>assemble-page</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/teavm-js</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/web</directory>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../include</directory>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../packages</directory>
+                                    <targetPath>packages</targetPath>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- TeaVM: the class library (compiled against by the T-shims), and the substitution API -->
+        <dependency>
+            <groupId>org.teavm</groupId>
+            <artifactId>teavm-classlib</artifactId>
+            <version>${teavm.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.teavm</groupId>
+            <artifactId>teavm-extension-spi</artifactId>
+            <version>${teavm.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- The interpreter -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>libjolie</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>jolie</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+        <!-- Legacy embedding: embedded { Jolie: "file.ol" } (used e.g. by metajolie.iol) -->
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>jolie-embedding-legacy</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+
+        <!-- Protocols -->
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>sodep</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>http</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>jsonrpc</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>jolie-js</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+
+        <!--
+            The standard library's Java services. Their own dependencies are excluded: those the
+            browser build needs are listed below, the others belong to services it does not include.
+        -->
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>coreJavaServices</artifactId>
+            <version>${jolie.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- FileService: MIME types -->
+        <dependency>
+            <groupId>javax.activation</groupId>
+            <artifactId>javax.activation-api</artifactId>
+            <version>1.2.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sun.activation</groupId>
+            <artifactId>javax.activation</artifactId>
+            <version>1.2.0</version>
+        </dependency>
+        <!-- FileService: format = "yaml" -->
+        <dependency>
+            <groupId>org.snakeyaml</groupId>
+            <artifactId>snakeyaml-engine</artifactId>
+            <version>2.7</version>
+        </dependency>
+        <!-- IniUtils -->
+        <dependency>
+            <groupId>org.ini4j</groupId>
+            <artifactId>ini4j</artifactId>
+            <version>0.5.4</version>
+        </dependency>
+    </dependencies>
+
+    <distributionManagement>
+        <repository>
+            <id>github</id>
+            <name>GitHub Jolie Apache Maven Packages</name>
+            <url>https://maven.pkg.github.com/jolie/jolie</url>
+        </repository>
+    </distributionManagement>
+</project>

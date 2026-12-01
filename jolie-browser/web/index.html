@@ -1,0 +1,512 @@
+<!doctype html>
+<!--
+    Copyright (C) 2026 Santino Paja. Licensed under the GNU Lesser General Public License, version 2.1
+    or later; see the header of worker.js.
+
+    The page of the browser build: each program runs in its own Web Worker (worker.js), and this page
+    joins them: it routes their virtual network connections, keeps the network settings, shows the
+    persistent files and runs the tools (check, self-check).
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Jolie in the browser</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; }
+    .bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
+    .spacer { flex: 1; }
+    .prog { border: 1px solid #ccc; border-radius: 6px; padding: .75rem; margin: 1rem 0; }
+    textarea { width: 100%; box-sizing: border-box; font: .9rem ui-monospace, monospace; }
+    pre { background: #111; color: #ddd; padding: .5rem; margin: .5rem 0 0; min-height: 1.5rem;
+          max-height: 20rem; overflow: auto; white-space: pre-wrap; font-size: .85rem; }
+    .stdin { flex: 1; font: .9rem ui-monospace, monospace; }
+    .status { font-size: .85rem; }
+    .status.running { color: #080; }
+    .status.starting { color: #a60; }
+    .status.stopped { color: #888; }
+    .status.error { color: #c00; }
+    #files { border-collapse: collapse; font-size: .9rem; }
+    #files td { padding: .15rem .6rem .15rem 0; }
+    #files td.size { text-align: right; color: #666; }
+    .upload { display: inline-block; }
+</style>
+
+<body>
+<h3>Jolie in the browser</h3>
+<p>Each program runs in its own Web Worker. Programs reach each other through <code>socket://</code> locations:
+    <code>localhost</code> is this page; with a relay, <code>socket://&lt;node&gt;:&lt;port&gt;</code> reaches another
+    browser, and other hosts are real TCP hosts (if the relay allows them).</p>
+
+<div class="bar">
+    <label>Node name <input id="nodeName" size="14" spellcheck="false"></label>
+    <label>Relay <input id="relayUrl" size="30" spellcheck="false" placeholder="ws://host:8090 (empty: this page only)"></label>
+    <span class="status">applies to programs started from now on</span>
+</div>
+<div class="bar"><span id="netStatus" class="status">network: …</span></div>
+
+<div class="bar">
+    <button id="add">Add program</button>
+    <button id="startAll">Start all</button>
+    <button id="stopAll">Stop all</button>
+    <button id="clearAll">Clear outputs</button>
+    <span class="spacer"></span>
+    <button id="selfCheck">Self-check</button>
+    <button id="threads">Thread timings</button>
+</div>
+
+<div id="progs"></div>
+
+<h4>Files <small>(browser storage, shared by all programs, kept across reloads)</small></h4>
+<div class="bar">
+    <button id="filesRefresh">Refresh</button>
+    <button id="filesUploadButton">Upload…</button>
+    <input type="file" id="filesUpload" multiple hidden>
+    <button id="filesClear">Delete all</button>
+    <span id="filesInfo" class="status"></span>
+</div>
+<table id="files"></table>
+
+<h4>Tools</h4>
+<pre id="log"></pre>
+
+<template id="prog-template">
+    <div class="prog">
+        <div class="bar">
+            <input class="name" size="12" title="program name">
+            <button class="start">Start</button>
+            <button class="stop">Stop</button>
+            <button class="check">Check</button>
+            <button class="clear">Clear</button>
+            <button class="remove">Remove</button>
+            <span class="status stopped">stopped</span>
+        </div>
+        <textarea class="src" rows="12" spellcheck="false"></textarea>
+        <pre class="out"></pre>
+        <div class="bar">
+            <input class="stdin" placeholder="standard input: type a line, press Enter" disabled>
+            <button class="eof" disabled>End input</button>
+        </div>
+    </div>
+</template>
+
+<script type="module">
+    /* The example programs shown when the page opens: an http echo server and client, and a program
+       reading standard input. */
+
+    const ECHO_SERVER = `include "console.iol"
+
+interface EchoIface {
+    RequestResponse: echo( undefined )( undefined )
+}
+
+inputPort EchoIn {
+    location: "socket://localhost:8080"
+    protocol: http { format = "json" }
+    interfaces: EchoIface
+}
+
+execution { concurrent }
+
+main {
+    echo( req )( res ) {
+        res << req;
+        res.served = true
+    }
+}`;
+
+    const ECHO_CLIENT = `include "console.iol"
+
+interface EchoIface {
+    RequestResponse: echo( undefined )( undefined )
+}
+
+outputPort Echo {
+    location: "socket://localhost:8080"
+    protocol: http { format = "json" }
+    interfaces: EchoIface
+}
+
+main {
+    req.text = "hello";
+    req.n = 42;
+    echo@Echo( req )( res );
+    println@Console( "text=" + res.text + " n=" + res.n + " served=" + res.served )()
+}`;
+
+    const CONSOLE_INPUT = `include "console.iol"
+
+main {
+    print@Console( "What is your name? " )();
+    readLine@Console()( name );
+    println@Console( "Hello, " + name + "!" )();
+
+    registerForInput@Console()();
+    println@Console( "Type lines; quit ends the program." )();
+    line = "";
+    while( line != "quit" ) {
+        in( line );
+        println@Console( "got: " + line )()
+    }
+}`;
+
+    /*
+     * The virtual network between the workers of this page. A worker asks to listen on a port or to
+     * connect to one, and the page joins the two sides with a MessageChannel, whose ports it transfers
+     * to the workers: from then on, data flows directly between them. Connections to other nodes go
+     * through the relay instead, and never reach this router (see worker.js).
+     */
+
+    const listeners = new Map();   // port -> worker
+    const conns = new Map();       // connection id -> { a: worker, b: worker }
+    let nextCid = 1;
+
+    function route(w, d) {
+        switch (d.type) {
+            case "listen": {
+                const owner = listeners.get(d.port);
+                const ok = !owner || owner === w;
+                if (ok) listeners.set(d.port, w);
+                w.postMessage({ type: "listenResult", id: d.id, ok: ok ? 1 : 0 });
+                return true;
+            }
+            case "unlisten":
+                if (listeners.get(d.port) === w) listeners.delete(d.port);
+                return true;
+            case "connect": {
+                const target = listeners.get(d.port);
+                if (!target) {
+                    w.postMessage({ type: "connectResult", id: d.id });
+                    return true;
+                }
+                const cid = nextCid++;
+                conns.set(cid, { a: w, b: target });
+                const ch = new MessageChannel();
+                target.postMessage({ type: "incoming", port: d.port, cid, mport: ch.port1 }, [ch.port1]);
+                w.postMessage({ type: "connectResult", id: d.id, cid, mport: ch.port2 }, [ch.port2]);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Releases a worker's ports and tells its peers that their connections are gone. */
+    function forget(w) {
+        for (const [port, owner] of listeners) if (owner === w) listeners.delete(port);
+        for (const [cid, c] of conns) {
+            if (c.a !== w && c.b !== w) continue;
+            conns.delete(cid);
+            const other = c.a === w ? c.b : c.a;
+            if (other !== w) other.postMessage({ type: "peerGone", cid });
+        }
+    }
+
+    /*
+     * Network settings, kept in localStorage: this page's node name, and the relay. The relay is the
+     * address typed here or, when the page is served by a relay (relay.js --web), that relay.
+     */
+
+    const nodeInput = document.getElementById("nodeName");
+    const relayInput = document.getElementById("relayUrl");
+    const netStatus = document.getElementById("netStatus");
+    let autoRelay = "";
+
+    function setting(key, fallback) {
+        try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+    }
+    function remember(key, value) {
+        try { localStorage.setItem(key, value); } catch { /* storage unavailable: setting lasts for this page */ }
+    }
+    const nodeName = () => nodeInput.value.trim() || "localhost";
+    const relayUrl = () => relayInput.value.trim() || autoRelay;
+
+    nodeInput.value = setting("jolie.node", "node-" + Math.random().toString(36).substring(2, 6));
+    relayInput.value = setting("jolie.relay", "");
+    remember("jolie.node", nodeInput.value);
+    nodeInput.onchange = () => { remember("jolie.node", nodeInput.value.trim()); watchNetwork(); };
+    relayInput.onchange = () => { remember("jolie.relay", relayInput.value.trim()); watchNetwork(); };
+
+    /* The network view: the relay connection, the nodes online and their ports, updated by the relay. */
+
+    let watcher = null;
+
+    function showNetwork(text, nodes) {
+        netStatus.replaceChildren(text);
+        for (const { node, ports } of nodes || []) {
+            const item = document.createElement(node === nodeName() ? "b" : "span");
+            item.textContent = " · " + node + (ports.length ? ": " + ports.join(", ") : "");
+            netStatus.append(item);
+        }
+    }
+
+    function watchNetwork() {
+        watcher?.close();
+        watcher = null;
+        const url = relayUrl();
+        if (!url) {
+            showNetwork("network: no relay, programs reach only this page");
+            return;
+        }
+        const ws = new WebSocket(url);
+        watcher = ws;
+        showNetwork("network: connecting to " + url + " …");
+        ws.onopen = () => ws.send(JSON.stringify({ t: "watch" }));
+        ws.onmessage = e => {
+            const msg = JSON.parse(e.data);
+            if (msg.t === "nodes") showNetwork("network: relay " + url + " — online:", msg.nodes);
+        };
+        ws.onclose = () => {
+            if (watcher !== ws) return;
+            showNetwork("network: relay " + url + " not reachable (retrying)");
+            setTimeout(() => { if (watcher === ws) watchNetwork(); }, 3000);
+        };
+    }
+
+    (async () => {
+        try {
+            const r = await fetch("./.jolie-relay", { cache: "no-store" });
+            if (r.ok && (await r.json()).relay) {
+                autoRelay = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+                relayInput.placeholder = autoRelay + " (this page's relay)";
+            }
+        } catch { /* not served by the relay */ }
+        watchNetwork();
+    })();
+
+    /*
+     * Programs: each card has its own worker while the program runs. Stopping a program terminates its
+     * worker, and the router forgets its ports and connections.
+     */
+
+    const programs = new Set();
+    const template = document.getElementById("prog-template");
+
+    class Program {
+        constructor(name, source) {
+            this.el = template.content.firstElementChild.cloneNode(true);
+            this.q = sel => this.el.querySelector(sel);
+            this.q(".name").value = name;
+            this.q(".src").value = source;
+            this.worker = null;
+
+            this.q(".start").onclick = () => this.start();
+            this.q(".stop").onclick = () => this.stop();
+            this.q(".check").onclick = () => this.check();
+            this.q(".clear").onclick = () => { this.q(".out").textContent = ""; };
+            this.q(".remove").onclick = () => { this.stop(); programs.delete(this); this.el.remove(); };
+            this.q(".stdin").onkeydown = e => { if (e.key === "Enter") this.sendLine(); };
+            this.q(".eof").onclick = () => this.endInput();
+
+            programs.add(this);
+            document.getElementById("progs").appendChild(this.el);
+        }
+
+        get name() { return this.q(".name").value.trim() || "main"; }
+
+        write(text) {
+            const out = this.q(".out");
+            const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
+            out.textContent += text;
+            if (atBottom) out.scrollTop = out.scrollHeight;
+        }
+
+        setStatus(status) {
+            const s = this.q(".status");
+            s.textContent = status;
+            s.className = "status " + status;
+            const live = status === "starting" || status === "running";
+            this.q(".stdin").disabled = !live;
+            this.q(".eof").disabled = !live;
+        }
+
+        start() {
+            this.stop();
+            const name = this.name, source = this.q(".src").value;
+            const w = new Worker("./worker.js?v=" + Date.now(), { type: "module" });
+            this.worker = w;
+            this.write(`[starting ${name}]\n`);
+            this.setStatus("starting");
+
+            w.onmessage = e => {
+                const d = e.data;
+                if (route(w, d)) return;
+                switch (d.type) {
+                    case "ready":
+                        w.postMessage({
+                            type: "start", name, source,
+                            node: nodeName(),
+                            relay: relayUrl(),
+                        });
+                        break;
+                    case "started":
+                        this.setStatus("running");
+                        break;
+                    case "exited":
+                        this.stop("stopped");
+                        renderFiles();
+                        break;
+                    case "out":
+                        this.write(d.text);
+                        break;
+                }
+            };
+            w.onerror = e => {
+                this.write(`[worker error] ${e.message}\n`);
+                this.stop("error");
+            };
+        }
+
+        stop(status = "stopped") {
+            if (!this.worker) return;
+            forget(this.worker);
+            this.worker.terminate();
+            this.worker = null;
+            this.setStatus(status);
+        }
+
+        sendLine() {
+            const input = this.q(".stdin");
+            if (!this.worker) return;
+            this.write(input.value + "\n"); // echo, as a terminal would
+            this.worker.postMessage({ type: "stdin", text: input.value + "\n" });
+            input.value = "";
+        }
+
+        endInput() {
+            if (!this.worker) return;
+            this.worker.postMessage({ type: "stdinEof" });
+            this.q(".stdin").disabled = true;
+            this.q(".eof").disabled = true;
+        }
+
+        async check() {
+            this.write(`[check] ${await tool({ type: "parse", source: this.q(".src").value })}\n`);
+        }
+    }
+
+    /*
+     * Tools (check, self-check, thread timings) run in one shared worker, started on first use, that
+     * runs no program. Requests carry an id, matched with the reply.
+     */
+
+    const log = document.getElementById("log");
+    let toolsReady = null;   // Promise of the tools worker, once it is loaded
+    const replies = new Map();
+    let nextReq = 1;
+
+    function getTools() {
+        if (toolsReady) return toolsReady;
+        toolsReady = new Promise(resolve => {
+            const w = new Worker("./worker.js?v=" + Date.now(), { type: "module" });
+            w.onmessage = e => {
+                const d = e.data;
+                if (d.type === "ready") resolve(w);
+                else if (d.type === "reply") { replies.get(d.id)?.(d.text); replies.delete(d.id); }
+                else if (d.type === "out") log.textContent += d.text;
+            };
+            w.onerror = e => { log.textContent += `[tools worker error] ${e.message}\n`; };
+        });
+        return toolsReady;
+    }
+
+    async function tool(request) {
+        const w = await getTools();
+        const id = nextReq++;
+        return new Promise(resolve => {
+            replies.set(id, resolve);
+            w.postMessage({ ...request, id });
+        });
+    }
+
+    /*
+     * Persistent files (OPFS): the folder worker.js loads before each program starts and copies the
+     * programs' changes to. The list is refreshed when a program ends, and on request.
+     */
+
+    const filesTable = document.getElementById("files");
+    const filesInfo = document.getElementById("filesInfo");
+
+    async function storageRoot() {
+        const root = await navigator.storage.getDirectory();
+        return root.getDirectoryHandle("jolie", { create: true });
+    }
+
+    async function listFiles(dir, prefix = "") {
+        const out = [];
+        for await (const [name, handle] of dir.entries()) {
+            const path = prefix + "/" + name;
+            if (handle.kind === "directory") out.push(...await listFiles(handle, path));
+            else out.push({ path, name, dir, handle, size: (await handle.getFile()).size });
+        }
+        return out.sort((a, b) => a.path.localeCompare(b.path));
+    }
+
+    async function renderFiles() {
+        try {
+            const files = await listFiles(await storageRoot());
+            filesTable.replaceChildren(...files.map(f => {
+                const row = document.createElement("tr");
+                row.innerHTML = '<td class="path"></td><td class="size"></td><td><button class="dl">Download</button> <button class="rm">Delete</button></td>';
+                row.querySelector(".path").textContent = f.path;
+                row.querySelector(".size").textContent = f.size + " B";
+                row.querySelector(".dl").onclick = async () => {
+                    const url = URL.createObjectURL(await f.handle.getFile());
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = f.name;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                };
+                row.querySelector(".rm").onclick = async () => {
+                    await f.dir.removeEntry(f.name);
+                    renderFiles();
+                };
+                return row;
+            }));
+            filesInfo.textContent = files.length + " file(s)";
+        } catch (e) {
+            filesInfo.textContent = "storage not available: " + e;
+        }
+    }
+
+    document.getElementById("filesRefresh").onclick = renderFiles;
+    document.getElementById("filesUploadButton").onclick = () => document.getElementById("filesUpload").click();
+    document.getElementById("filesUpload").onchange = async e => {
+        const root = await storageRoot();
+        for (const file of e.target.files) {
+            const handle = await root.getFileHandle(file.name, { create: true });
+            const writable = await handle.createWritable();
+            await writable.write(file);
+            await writable.close();
+        }
+        e.target.value = "";
+        renderFiles();
+    };
+    document.getElementById("filesClear").onclick = async () => {
+        if (!confirm("Delete all stored files?")) return;
+        const root = await navigator.storage.getDirectory();
+        await root.removeEntry("jolie", { recursive: true });
+        renderFiles();
+    };
+
+    /* The page's buttons, and the initial content. */
+
+    document.getElementById("add").onclick = () => new Program("prog" + (programs.size + 1), "");
+    document.getElementById("startAll").onclick = () => programs.forEach(p => p.start());
+    document.getElementById("stopAll").onclick = () => programs.forEach(p => p.stop());
+    document.getElementById("clearAll").onclick = () => {
+        programs.forEach(p => { p.q(".out").textContent = ""; });
+        log.textContent = "";
+    };
+    document.getElementById("selfCheck").onclick = async () => {
+        log.textContent += (await tool({ type: "probe" })) + "\n";
+    };
+    document.getElementById("threads").onclick = async () => {
+        (await getTools()).postMessage({ type: "probeThreads" });
+    };
+
+    renderFiles();
+    new Program("server", ECHO_SERVER);
+    new Program("client", ECHO_CLIENT);
+    new Program("console", CONSOLE_INPUT);
+</script>
+</body>
+</html>

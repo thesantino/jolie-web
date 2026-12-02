@@ -10,11 +10,18 @@
 //   startup   for the benchmarks marked "startup": time from starting the process (JVM) or creating
 //             the worker (browser) to the program's first output and to its end; in the browser
 //             also the time until the interpreter is loaded, split into the steps worker.js
-//             measures (loading worker.js, importing classes.js, initialising, loading the stored
+//             measures (loading worker.js, loading the interpreter, initialising, loading the stored
 //             files);
 //   BENCH     the times the programs measure themselves, printed as "BENCH <name> <ms>": the same
 //             work, timed the same way, on both platforms;
-//   size      the size of the compiled module (classes.js): raw, gzip and brotli.
+//   size      the size of the compiled module (classes.js, or classes.wasm for the WebAssembly
+//             build): raw, gzip and brotli.
+//
+// The benchmarks marked "relay" (sodep-relay, http-relay) run their browser programs as two nodes
+// that talk through the relay (../relay/relay.js): bench.js starts one on a free port, without
+// configuration file, for the browser runs. On the JVM the same clients run over TCP on localhost
+// ("jvmFile"), so the ratio shows what the relay costs compared with the JVM. These benchmarks are
+// skipped in the browser when the relay's dependencies are not installed (npm install in ../relay).
 //
 // Programs also print "CHECK <name> <value>" lines, which must agree between the platforms: a
 // benchmark that computes something else in the browser is reported.
@@ -26,6 +33,8 @@
 
 const fs = require("fs");
 const os = require("os");
+const net = require("net");
+const { spawn } = require("child_process");
 const path = require("path");
 const zlib = require("zlib");
 const { parseArgs, loadTests, ROOT } = require("./lib/manifest");
@@ -89,8 +98,9 @@ async function benchJvm(test, run) {
     return found === 0 && !test.startup ? "no BENCH lines in the output" + excerpt(errors) : null;
 }
 
-async function benchBrowser(session, test, run) {
-    const result = await session.runTest(test);
+async function benchBrowser(session, test, run, relay) {
+    if (test.relay && !relay) return "no relay (run npm install in ../relay)";
+    const result = await session.runTest(test, test.relay ? relay.url : undefined);
     if (result.problem) return result.problem;
     if (result.pageErrors.length) return "page error: " + result.pageErrors[0];
     let found = 0;
@@ -109,13 +119,64 @@ async function benchBrowser(session, test, run) {
             const w = t.worker, st = t.started;
             if (w) {
                 record("browser", test, run, "· load worker.js", w.scriptStart);
-                record("browser", test, run, "· import classes.js", w.module - w.fastTimeout);
+                record("browser", test, run, "· load the interpreter", w.module - w.fastTimeout);
                 record("browser", test, run, "· initialise (netEnable)", w.netEnabled - w.module);
             }
             if (st) record("browser", test, run, "· load stored files", st.preloaded - st.preloadStart);
         }
     }
     return found === 0 && !test.startup ? "no BENCH lines in the output" + excerpt(errors) : null;
+}
+
+/* A free TCP port of this machine. */
+function freePort() {
+    return new Promise((resolve, reject) => {
+        const s = net.createServer().listen(0, "127.0.0.1", () => {
+            const port = s.address().port;
+            s.close(() => resolve(port));
+        }).on("error", reject);
+    });
+}
+
+/**
+ * Starts the relay for the benchmarks marked "relay", or returns null if its dependencies are not
+ * installed. It runs in a temporary folder, so that no relay.config.json is picked up.
+ *
+ * @returns {Promise<{ url: string, close: function(): Promise<void> } | null>}
+ */
+async function startRelay() {
+    const dir = path.join(ROOT, "..", "relay");
+    if (!fs.existsSync(path.join(dir, "node_modules", "ws"))) return null;
+    const port = await freePort();
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "jolie-relay-"));
+    const child = spawn(process.execPath, [path.join(dir, "relay.js"), "--port", String(port)], { cwd, windowsHide: true });
+    let output = "";
+    await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("the relay did not start: " + output.trim())), 10000);
+        child.stdout.on("data", d => {
+            output += d;
+            if (output.includes("relay on port")) { clearTimeout(timer); resolve(); }
+        });
+        child.stderr.on("data", d => { output += d; });
+        child.on("exit", () => { clearTimeout(timer); reject(new Error("the relay ended: " + output.trim())); });
+    });
+    child.stdout.removeAllListeners("data");
+    child.stdout.resume();      // its log is not needed, but must not fill the pipe
+    return {
+        url: "ws://127.0.0.1:" + port,
+        // On Windows the folder stays locked until the process has ended, so wait for it first
+        close: async () => {
+            child.removeAllListeners("exit");
+            const ended = new Promise(resolve => child.once("exit", resolve));
+            child.kill();
+            await Promise.race([ended, new Promise(r => setTimeout(r, 5000))]);
+            try {
+                fs.rmSync(cwd, { recursive: true, force: true });
+            } catch (e) {
+                // still locked: an empty temporary folder can stay
+            }
+        },
+    };
 }
 
 /* The first lines of what a failed program printed, to show why it failed. */
@@ -141,10 +202,12 @@ async function benchAll(platform, tests, runOne) {
 }
 
 function moduleSize() {
-    const file = path.join(DIST, "classes.js");
-    if (!fs.existsSync(file)) return null;
-    const data = fs.readFileSync(file);
+    // The JavaScript build (classes.js) or the WebAssembly build (classes.wasm)
+    const name = ["classes.js", "classes.wasm"].find(n => fs.existsSync(path.join(DIST, n)));
+    if (!name) return null;
+    const data = fs.readFileSync(path.join(DIST, name));
     return {
+        name,
         raw: data.length,
         gzip: zlib.gzipSync(data, { level: 9 }).length,
         brotli: zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }).length,
@@ -223,19 +286,22 @@ async function main() {
         await benchAll("jvm", tests, (test, run) => benchJvm(test, run));
     }
     if (!opts["no-browser"]) {
+        const relay = tests.some(t => t.relay) ? await startRelay() : null;
+        if (relay) env.push(`relay: ../relay/relay.js on ${relay.url}, on this machine`);
         const session = await openBrowser(DIST, { headed: opts.headed });
         env.push(`browser: Chromium ${session.version} (headless${opts.headed ? " off" : ""}), build in ${DIST}`);
         try {
-            await benchAll("browser", tests, (test, run) => benchBrowser(session, test, run));
+            await benchAll("browser", tests, (test, run) => benchBrowser(session, test, run, relay));
         } finally {
             await session.close();
+            await relay?.close();
         }
     }
 
     const size = moduleSize();
     const sizeLine = size
-        ? `classes.js: ${(size.raw / 1024).toFixed(0)} KiB, gzip ${(size.gzip / 1024).toFixed(0)} KiB, brotli ${(size.brotli / 1024).toFixed(0)} KiB`
-        : "classes.js: not found";
+        ? `${size.name}: ${(size.raw / 1024).toFixed(0)} KiB, gzip ${(size.gzip / 1024).toFixed(0)} KiB, brotli ${(size.brotli / 1024).toFixed(0)} KiB`
+        : "classes.js / classes.wasm: not found";
     const table = summary(tests);
     const mismatches = checkMismatches();
 

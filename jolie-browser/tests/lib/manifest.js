@@ -8,14 +8,19 @@
 //     "normalize": [{ "match": "...", "replace": "..." | null }],   extra rules for this test
 //     "files": ["cases/x/helper.ol"],             extra files copied next to the programs
 //     "timeout": 60000,
+//     "relay": true,                              browser: the programs talk through a relay (bench.js
+//                                                 starts one), each as the node named in "node"
 //     "programs": [
 //       { "file": "cases/sodep/sodep_server.ol",
 //         "background": true,     keeps running; stopped when the test ends
 //         "port": 8090,           a background program is ready when it listens on this port
-//         "delay": 1000 },        ... or after this many milliseconds
+//         "delay": 1000,          ... or after this many milliseconds (with "port": this much
+//                                 longer, e.g. for the port to be registered at the relay)
+//         "node": "server" },     browser, with "relay": the node name of this program's worker
 //       { "file": "cases/sodep/sodep_client.ol",
 //         "stdin": "text\n",     written to standard input, which is then closed
-//         "jvmArgs": ["--service", "Main"] } ] }   options for the jolie command (JVM only)
+//         "jvmArgs": ["--service", "Main"],      options for the jolie command (JVM only)
+//         "jvmFile": "cases/x/other.ol" } ] }    the program to run instead on the JVM
 //
 // A program that is not in the background must end before the next one starts. Every program's
 // output is compared with the one recorded on the JVM, in expected/<test>/<program>.out.
@@ -56,7 +61,7 @@ function loadTests(only, file = "tests.json") {
             test.normalize = [...(manifest.normalize || []), ...(t.normalize || [])];
             test.files = t.files || [];
             test.programs = t.programs.map(p => ({ ...p, name: programName(p) }));
-            test.missing = [...test.programs.map(p => p.file), ...test.files]
+            test.missing = [...test.programs.flatMap(p => [p.file, p.jvmFile].filter(Boolean)), ...test.files]
                 .filter(f => !fs.existsSync(path.join(ROOT, f)));
             return test;
         });
@@ -64,7 +69,7 @@ function loadTests(only, file = "tests.json") {
 
 /** The files a test needs in its working directory: programs and extra files, by base name. */
 function testFiles(test) {
-    const files = [...test.programs.map(p => p.file), ...test.files];
+    const files = [...test.programs.flatMap(p => [p.file, p.jvmFile].filter(Boolean)), ...test.files];
     return [...new Set(files)].map(f => ({ name: path.basename(f), source: path.join(ROOT, f) }));
 }
 

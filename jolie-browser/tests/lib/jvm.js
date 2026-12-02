@@ -30,12 +30,12 @@ function jolieVersion(jolie) {
 
 /**
  * Starts a program; on Windows through the shell, since jolie is a .bat/.cmd script there. Options in
- * the program's "jvmArgs" come before the file name. The run records when it started, when it first
+ * the program's "jvmArgs" come before the file name; "jvmFile", if given, replaces the program's file. The run records when it started, when it first
  * wrote to standard output and when it ended.
  */
 function start(jolie, program, cwd) {
     const started = performance.now();
-    const args = [...(program.jvmArgs || []), path.basename(program.file)];
+    const args = [...(program.jvmArgs || []), path.basename(program.jvmFile || program.file)];
     const child = spawn(jolie, args, { cwd, shell: WINDOWS, windowsHide: true });
     const run = { child, stdout: "", stderr: "", exited: null, times: { started, firstOutput: null, exited: null } };
     child.stdout.on("data", d => {
@@ -98,8 +98,12 @@ async function runTest(jolie, test, { keep = false } = {}) {
             const run = start(jolie, program, cwd);
             runs.push({ program, run });
             if (program.background) {
-                if (program.port) await waitForPort(program.port, test.timeout);
-                else await sleep(program.delay || 1000);
+                if (program.port) {
+                    await waitForPort(program.port, test.timeout);
+                    if (program.delay) await sleep(program.delay);
+                } else {
+                    await sleep(program.delay || 1000);
+                }
             } else {
                 let timer;
                 const ended = await Promise.race([

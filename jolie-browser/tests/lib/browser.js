@@ -19,7 +19,7 @@ function loadPlaywright() {
 }
 
 /** What the harness needs to run a test: program sources and extra files (as base64). */
-function payload(test) {
+function payload(test, relay) {
     const extra = new Set(test.files.map(f => path.basename(f)));
     return {
         timeout: test.timeout,
@@ -30,6 +30,8 @@ function payload(test) {
             port: p.port,
             delay: p.delay,
             stdin: p.stdin,
+            node: test.relay ? p.node : undefined,
+            relay: test.relay ? relay : undefined,
         })),
         files: testFiles(test)
             .filter(f => extra.has(f.name))
@@ -40,8 +42,9 @@ function payload(test) {
 /**
  * Starts the web server and the browser.
  *
- * @returns {Promise<{ runTest: function(object): Promise<object>, close: function(): Promise<void>,
- *          version: string }>} runTest resolves to { outputs, times, problem, pageErrors }
+ * @returns {Promise<{ runTest: function(object, string=): Promise<object>, close: function(): Promise<void>,
+ *          version: string }>} runTest( test, relay ) resolves to { outputs, times, problem,
+ *          pageErrors }; relay is the WebSocket URL of a relay, for the tests marked "relay"
  */
 async function openBrowser(dist, { headed = false } = {}) {
     if (!fs.existsSync(path.join(dist, "worker.js"))) {
@@ -52,7 +55,7 @@ async function openBrowser(dist, { headed = false } = {}) {
     const server = await startServer(dist, path.join(ROOT, "harness"));
     const browser = await chromium.launch({ headless: !headed });
 
-    async function runTest(test) {
+    async function runTest(test, relay) {
         const context = await browser.newContext();
         const page = await context.newPage();
         const pageErrors = [];
@@ -60,7 +63,7 @@ async function openBrowser(dist, { headed = false } = {}) {
         try {
             await page.goto(server.url + "/__harness/index.html");
             await page.waitForFunction(() => window.harnessReady === true);
-            const result = await page.evaluate(t => window.runTest(t), payload(test));
+            const result = await page.evaluate(t => window.runTest(t), payload(test, relay));
             return { ...result, pageErrors };
         } catch (e) {
             return { outputs: {}, times: {}, problem: "harness: " + e.message, pageErrors };

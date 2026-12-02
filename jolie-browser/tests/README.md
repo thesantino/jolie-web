@@ -85,11 +85,12 @@ Put the program(s) in `cases/` and add an entry to `tests.json`:
 
 Programs run in order, in one shared working directory (a temporary folder on the JVM, an emptied
 persistent folder in the browser). A program must end before the next one starts, unless it is
-`background`: then the next one starts as soon as it listens on `port` (or after `delay` ms), and it is
-stopped when the test ends.
+`background`: then the next one starts as soon as it listens on `port` (or after `delay` ms; with
+both, `delay` ms after it listens), and it is stopped when the test ends.
 
 Other fields: `stdin` (text written to standard input, which is then closed), `jvmArgs` (options for
-the `jolie` command, e.g. `["--service", "Main"]` for a file with several services), `files` (extra files
+the `jolie` command, e.g. `["--service", "Main"]` for a file with several services), `jvmFile` (another program to run in its place
+on the JVM), `files` (extra files
 placed in the working directory, e.g. a module the program imports), `compare`, `streams`
 (`["stdout", "stderr"]`), `normalize` (`[{ "match": "\\d+ ms", "replace": "<t> ms" }]`, `null`
 drops the line), `timeout` (ms), `record: false` (the expected output is written by hand).
@@ -123,7 +124,16 @@ numbers are collected:
 | `files` | writing, reading and deleting 200 small files |
 | `embedded` | 2000 calls to a Jolie service embedded through a local port |
 | `sodep` | 500 round trips over sodep (virtual network in the browser, TCP on the JVM) |
+| `sodep-relay` | the `sodep` round trips through the relay (browser); the same client over TCP on the JVM |
 | `http` | 200 round trips over http/json |
+| `http-relay` | the `http` round trips through the relay (browser); the same client over TCP on the JVM |
+
+The `-relay` benchmarks (marked `"relay": true` in `bench.json`) run the server and the client as two
+nodes, `server` and `client`, each worker with its own WebSocket to the relay, so every message goes
+worker → relay → worker, all on this machine. `bench.js` starts the relay itself (`../relay/relay.js`,
+on a free port, without a configuration file); it needs `npm install` in `../relay`, otherwise these
+benchmarks fail in the browser with "no relay". Compared with `sodep` and `http`, they show what the
+relay adds to a round trip.
 
 The results are printed and saved in `bench-results/<date-time>/`: `summary.md` (the table, with the
 machine, the versions and the build size) and `raw.csv` (every run, for charts). The table gives the

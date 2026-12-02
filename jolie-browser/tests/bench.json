@@ -68,6 +68,25 @@
             ]
         },
         {
+            "name": "sodep-relay",
+            "description": "the sodep round trips, through the relay in the browser (two nodes, each with its own WebSocket); on the JVM the same client over TCP on localhost",
+            "relay": true,
+            "programs": [
+                {
+                    "file": "cases/sodep/sodep_server.ol",
+                    "node": "server",
+                    "background": true,
+                    "port": 8090,
+                    "delay": 500
+                },
+                {
+                    "file": "bench/sodep_client_relay.ol",
+                    "jvmFile": "bench/sodep_client.ol",
+                    "node": "client"
+                }
+            ]
+        },
+        {
             "name": "http",
             "description": "200 round trips over http/json",
             "programs": [
@@ -78,6 +97,25 @@
                 },
                 {
                     "file": "bench/http_client.ol"
+                }
+            ]
+        },
+        {
+            "name": "http-relay",
+            "description": "the http round trips, through the relay in the browser (two nodes, each with its own WebSocket); on the JVM the same client over TCP on localhost",
+            "relay": true,
+            "programs": [
+                {
+                    "file": "cases/http/server.ol",
+                    "node": "server",
+                    "background": true,
+                    "port": 8080,
+                    "delay": 500
+                },
+                {
+                    "file": "bench/http_client_relay.ol",
+                    "jvmFile": "bench/http_client.ol",
+                    "node": "client"
                 }
             ]
         }

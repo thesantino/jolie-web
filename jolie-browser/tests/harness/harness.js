@@ -109,7 +109,8 @@ function startProgram(program) {
             case "ready":
                 run.times.ready = elapsed();
                 run.times.worker = d.times || null;
-                w.postMessage({ type: "start", name: program.name, source: program.source });
+                // node and relay: only for tests through the relay (see bench.js)
+                w.postMessage({ type: "start", name: program.name, source: program.source, node: program.node, relay: program.relay });
                 break;
             case "started":
                 run.times.started = d.times || null;
@@ -170,6 +171,8 @@ window.runTest = async test => {
             if (program.background) {
                 if (program.port) {
                     await withTimeout(run.listening(program.port), test.timeout, `${program.name} not listening on ${program.port}`);
+                    // e.g. for the port to be registered at the relay, which the page does not see
+                    if (program.delay) await sleep(program.delay);
                 } else {
                     await sleep(program.delay || 1000);
                 }

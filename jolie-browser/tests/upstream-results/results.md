@@ -1,6 +1,6 @@
 # Jolie's own tests: JVM and browser
 
-- date: 2026-12-03T22:47:56.715Z
+- date: 2026-12-03T23:08:01.964Z
 - tests: C:\Users\onitn\Desktop\jolie-web\jolie\test
 - JVM: Jolie 1.13.4  (C) 2006-2026 the Jolie developers
 - browser: Chromium 159.0.8154.6, build in C:\Users\onitn\Desktop\jolie-web\jolie\jolie-browser\target\teavm-js
@@ -56,7 +56,7 @@
 | library/args.ol | pass | pass |  |
 | library/converter.ol | pass | pass |  |
 | library/database.ol | pass | skip | Database service (JDBC) |
-| library/embedded-database.ol | FAIL | skip | JVM: FAILED (TypeMismatch): Internal server error; Database service (JDBC) |
+| library/embedded-database.ol | pass | skip | Database service (JDBC) |
 | library/files-yaml.ol | pass | pass |  |
 | library/files.ol | pass | skip | also reads a file with format xml (XML) |
 | library/inspector.ol | pass | FAIL | browser: FAILED (TestFailed): Operation owOperation1 has an unexpected documentation one-way op1 documentation |
@@ -105,6 +105,6 @@
 | services/openapi2jolie.ol | pass | pass |  |
 | tools/jolie2openapi.ol | pass | FAIL | browser: FAILED (TestFailed): Wrong openapi generation |
 
-JVM: 96 passed, 1 failed, 0 skipped
+JVM: 97 passed, 0 failed, 0 skipped
 
 Browser: 62 passed, 7 failed, 28 skipped

@@ -19,5 +19,5 @@ test/library/private/DB-test/lib/
 release-tools/release
 jolie-browser/relay/package-lock.json
 jolie-browser/relay/node_modules/.package-lock.json
-test/
 jolie-browser/relay/node_modules/
+test/

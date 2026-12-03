@@ -10,6 +10,55 @@ FAILED (TypeMismatch): Internal server error
 
 [driver finished]
 
+===== library/embedded-database.ol (jvm)
+Dec 03, 2026 11:43:51 PM embedded-database.ol
+SEVERE: [driver.ol -> embedded-database.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (SQLException), throwing TypeMismatch
+FAILED (TypeMismatch): Internal server error
+Dec 03, 2026 11:43:51 PM embedded-database.ol
+INFO: [driver.ol -> embedded-database.ol -> Main] Thrown unhandled fault: SQLException
+Source location: C:\Users\onitn\Desktop\jolie-web\jolie\test\library\embedded-database.ol:84
+Content (if any)
+├─── SQLState:string = "XJ041"
+├─── errorCode:int = 40000
+├─── stackTrace:string = "java.sql.SQLException: Failed to create database './data', see the next exception for details.
+	at org.apache.derby.impl.jdbc.SQLExceptionFactory.getSQLException(Unknown Source)
+	at org.apache.derby.impl.jdbc.SQLExceptionFactory.getSQLException(Unknown Source)
+	at org.apache.derby.impl.jdbc.Util.seeNextException(Unknown Source)
+	at org.apache.derby.impl.jdbc.EmbedConnection.createDatabase(Unknown Source)
+	at org.apache.derby.impl.jdbc.EmbedConnection.<init>(Unknown Source)
+	at org.apache.derby.jdbc.InternalDriver$1.run(Unknown Source)
+	at org.apache.derby.jdbc.InternalDriver$1.run(Unknown Source)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:571)
+	at org.apache.derby.jdbc.InternalDriver.getNewEmbedConnection(Unknown Source)
+	at org.apache.derby.jdbc.InternalDriver$LoginCallable.call(Unknown Source)
+	at org.apache.derby.jdbc.InternalDriver$LoginCallable.call(Unknown Source)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: ERROR XJ041: Failed to create database './data', see the next exception for details.
+	at org.apache.derby.iapi.error.StandardException.newException(Unknown Source)
+	at org.apache.derby.impl.jdbc.SQLExceptionFactory.wrapArgsForTransportAcrossDRDA(Unknown Source)
+	... 15 more
+Caused by: ERROR XBM0A: The database directory 'C:\Users\onitn\Desktop\jolie-web\jolie\test\data' exists. However, it does not contain the expected 'service.properties' file. Perhaps Derby was brought down in the middle of creating this database. You may want to delete this directory and try creating the database again.
+	at org.apache.derby.iapi.error.StandardException.newException(Unknown Source)
+	at org.apache.derby.iapi.error.StandardException.newException(Unknown Source)
+	at org.apache.derby.impl.services.monitor.StorageFactoryService.vetService(Unknown Source)
+	at org.apache.derby.impl.services.monitor.StorageFactoryService.access$900(Unknown Source)
+	at org.apache.derby.impl.services.monitor.StorageFactoryService$10.run(Unknown Source)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:571)
+	at org.apache.derby.impl.services.monitor.StorageFactoryService.createServiceRoot(Unknown Source)
+	at org.apache.derby.impl.services.monitor.BaseMonitor.bootService(Unknown Source)
+	at org.apache.derby.impl.services.monitor.BaseMonitor.createPersistentService(Unknown Source)
+	at org.apache.derby.impl.services.monitor.FileMonitor.createPersistentService(Unknown Source)
+	at org.apache.derby.iapi.services.monitor.Monitor.createPersistentService(Unknown Source)
+	at org.apache.derby.impl.jdbc.EmbedConnection$5.run(Unknown Source)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:571)
+	at org.apache.derby.impl.jdbc.EmbedConnection.createPersistentService(Unknown Source)
+	... 12 more
+"
+╰─── message:string = "Failed to create database './data', see the next exception for details."
+
 ===== library/inspector.ol (browser)
 [info] [Main -> Main -> inspector.ol -> Main] Thrown unhandled fault: TestFailed
 [info] Source location: /test/library/inspector.ol:246
@@ -50,17 +99,12 @@ FAILED (TestFailed): Both type AB and BA does not fit correct response.
 [driver finished]
 
 ===== services/jester.ol (browser)
-[error] [Main -> Main -> jester.ol -> Main -> jolie2openapi.ol] Request-Response process for getOpenApi threw an undeclared fault for that operation (IOException), throwing TypeMismatch
-[info] [Main -> Main -> jester.ol -> Main -> jolie2openapi.ol] Thrown unhandled fault: IOException
-[info] Source location: /services/openapi/jolie2openapi.ol:285
+[error] [Main -> Main -> jester.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (IOException), throwing TypeMismatch
+[info] [Main -> Main -> jester.ol -> Main] Thrown unhandled fault: IOException
+[info] Source location: /test/services/jester.ol:97
 [info] Content (if any):string = "Sending Channel is closed"
 [info] ╰─── stackTrace:string = "java.io.IOException: Sending Channel is closed
 [info] "
-[info] 
-[error] [Main -> Main -> jester.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (TypeMismatch), throwing TypeMismatch
-[info] [Main -> Main -> jester.ol -> Main] Thrown unhandled fault: TypeMismatch
-[info] Source location: /test/services/jester.ol:91
-[info] Content (if any):string = "Internal server error"
 [info] 
 FAILED (TypeMismatch): Internal server error
 

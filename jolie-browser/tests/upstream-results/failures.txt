@@ -1,0 +1,78 @@
+===== primitives/rec-calls.ol (browser)
+[error] [Main -> Main -> rec-calls.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (IOException), throwing TypeMismatch
+[info] [Main -> Main -> rec-calls.ol -> Main] Thrown unhandled fault: IOException
+[info] Source location: /test/primitives/rec-calls.ol:93
+[info] Content (if any):string = "Sending Channel is closed"
+[info] ╰─── stackTrace:string = "java.io.IOException: Sending Channel is closed
+[info] "
+[info] 
+FAILED (TypeMismatch): Internal server error
+
+[driver finished]
+
+===== library/inspector.ol (browser)
+[info] [Main -> Main -> inspector.ol -> Main] Thrown unhandled fault: TestFailed
+[info] Source location: /test/library/inspector.ol:246
+[info] Content (if any):string = "Operation owOperation1 has an unexpected documentation one-way op1 documentation"
+[info] 
+FAILED (TestFailed): Operation owOperation1 has an unexpected documentation one-way op1 documentation
+
+[driver finished]
+
+===== library/metajolie-include.ol (browser)
+[info] [Main -> Main -> metajolie-include.ol -> Main] Thrown unhandled fault: TestFailed
+[info] Source location: /test/library/metajolie-include.ol:82
+[info] Content (if any):string = "Expected documentation for field of type T2 it should be "documentation of field", found """
+[info] 
+FAILED (TestFailed): Expected documentation for field of type T2 it should be "documentation of field", found ""
+
+[driver finished]
+
+===== library/metajolie.ol (browser)
+[error] jolie.InterpreterException: /packages/metarender-code.ol:93: java.lang.IllegalStateException: Java service not registered in the browser: joliex.mustache.MustacheService
+[error] Caused by: java.lang.IllegalStateException: Java service not registered in the browser: joliex.mustache.MustacheService
+[error] 
+[info] [Main -> Main -> metajolie.ol -> Main] Thrown unhandled fault: TestFailed
+[info] Source location: /test/library/metajolie.ol:98
+[info] Content (if any):string = "Expected documentation for field of type T2 it should be "documentation of field", found """
+[info] 
+FAILED (TestFailed): Expected documentation for field of type T2 it should be "documentation of field", found ""
+
+[driver finished]
+
+===== extensions/http_json.ol (browser)
+[info] [Main -> Main -> http_json.ol -> Main] Thrown unhandled fault: TestFailed
+[info] Source location: /test/extensions/http_json.ol:51
+[info] Content (if any):string = "Both type AB and BA does not fit correct response."
+[info] 
+FAILED (TestFailed): Both type AB and BA does not fit correct response.
+
+[driver finished]
+
+===== services/jester.ol (browser)
+[error] [Main -> Main -> jester.ol -> Main -> jolie2openapi.ol] Request-Response process for getOpenApi threw an undeclared fault for that operation (IOException), throwing TypeMismatch
+[info] [Main -> Main -> jester.ol -> Main -> jolie2openapi.ol] Thrown unhandled fault: IOException
+[info] Source location: /services/openapi/jolie2openapi.ol:285
+[info] Content (if any):string = "Sending Channel is closed"
+[info] ╰─── stackTrace:string = "java.io.IOException: Sending Channel is closed
+[info] "
+[info] 
+[error] [Main -> Main -> jester.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (TypeMismatch), throwing TypeMismatch
+[info] [Main -> Main -> jester.ol -> Main] Thrown unhandled fault: TypeMismatch
+[info] Source location: /test/services/jester.ol:91
+[info] Content (if any):string = "Internal server error"
+[info] 
+FAILED (TypeMismatch): Internal server error
+
+[driver finished]
+
+===== tools/jolie2openapi.ol (browser)
+Creating openapi file... 
+Done.
+[info] [Main -> Main -> jolie2openapi.ol -> Main] Thrown unhandled fault: TestFailed
+[info] Source location: /test/tools/jolie2openapi.ol:38
+[info] Content (if any):string = "Wrong openapi generation"
+[info] 
+FAILED (TestFailed): Wrong openapi generation
+
+[driver finished]

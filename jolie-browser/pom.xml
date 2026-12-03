@@ -41,7 +41,7 @@
 
     <profiles>
         <!--
-            Release build: mvn -pl jolie-browser -DskipTests -Prelease process-classes
+            Release build: mvn -f jolie-browser/pom.xml -DskipTests -Prelease process-classes
             Obfuscated (short names) and without debug information or source maps.
         -->
         <profile>

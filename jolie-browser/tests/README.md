@@ -12,10 +12,12 @@ tests/
   actual/           browser outputs of the last run (not committed)
   record-jvm.js     records expected/ with the JVM
   run-browser.js    runs the tests in the browser and compares
+  run-upstream.js   runs Jolie's official test suite (../../test)
   bench.json        the list of benchmarks
   bench/            the benchmark programs
   bench.js          runs the benchmarks on both platforms and summarises
   bench-results/    one folder per benchmark run (not committed)
+  upstream-results/ results.md and failures.txt from the last upstream run
   harness/          the page the browser runs open (same worker.js and router as index.html)
   lib/              manifest, comparison, static server, JVM and browser launchers
 ```
@@ -33,9 +35,9 @@ npx playwright install chromium
 ## Usage
 
 ```
-npm run record             # JVM: (re)write expected/ — after adding or changing a test
-mvn -pl jolie-browser -DskipTests process-classes   # from the repository root, as usual
-npm test                   # browser: run everything and compare
+npm run record                                                  # JVM: (re)write expected/ — after adding or changing a test
+mvn -f jolie-browser/pom.xml -DskipTests process-classes        # from the repository root (add -Prelease for release build)
+npm test                                                        # browser: run all 13 targeted tests and compare
 ```
 
 Options, after `--` with npm (`npm test -- --only sodep`) or directly with node:
@@ -101,7 +103,8 @@ Then run `npm run record -- --only <name>` and check the recorded output before 
 
 ```
 npm run bench                      # 5 runs per benchmark and platform, after 1 warm-up run
-npm run bench -- --runs 10 --only compute,sodep
+npm run bench -- --runs 10 --only startup,compute,services,files,embedded,sodep,http
+npm run bench -- --runs 5 --only compute-long,sodep-long,sodep-relay-long
 npm run bench -- --no-jvm          # browser only (also --no-browser)
 ```
 
@@ -120,11 +123,14 @@ numbers are collected:
 |---|---|
 | `startup` | the smallest program, measured from the outside |
 | `compute` | arithmetic in a loop, string building, value trees (build, deep copy, traverse) |
+| `compute-long` | arithmetic in one process: 100k first, 400k unmeasured warm-up, then 1M timed |
 | `services` | 5000 calls to a Java service, JSON conversion both ways |
 | `files` | writing, reading and deleting 200 small files |
 | `embedded` | 2000 calls to a Jolie service embedded through a local port |
 | `sodep` | 500 round trips over sodep (virtual network in the browser, TCP on the JVM) |
+| `sodep-long` | sodep in one process: 500 first, 1500 unmeasured warm-up, then 5000 timed |
 | `sodep-relay` | the `sodep` round trips through the relay (browser); the same client over TCP on the JVM |
+| `sodep-relay-long` | the phases of `sodep-long` through the relay (browser); TCP on the JVM |
 | `http` | 200 round trips over http/json |
 | `http-relay` | the `http` round trips through the relay (browser); the same client over TCP on the JVM |
 
@@ -139,20 +145,20 @@ The results are printed and saved in `bench-results/<date-time>/`: `summary.md` 
 machine, the versions and the build size) and `raw.csv` (every run, for charts). The table gives the
 median of the runs with minimum and maximum, and the browser / JVM ratio of the medians.
 
-For numbers to publish: build with obfuscation on (the production setting), close other programs,
-plug in the laptop, and use enough runs (`--runs 10`) that the minimum and maximum are close to the
-median. The JVM is measured cold, like the browser: the JIT has little time to warm up in these short
-programs, which is also how a Jolie program usually starts.
+For numbers to publish: build with `-Prelease` (obfuscated production build), close other programs,
+plug in the laptop, and use enough runs (`--runs 10` for short runs, `--runs 5` for `-long` runs)
+that the minimum and maximum are close to the median.
 
 ## Jolie's own tests
 
-`run-upstream.js` runs the tests that come with the interpreter, in the `test` folder of the Jolie
-repository (by default `../../test`, next to `jolie-browser`), on the JVM and in the browser:
+`run-upstream.js` (also `npm run upstream`) runs the tests that come with the interpreter, in the `test`
+folder of the Jolie repository (by default `../../test`, next to `jolie-browser`), on the JVM and in the
+browser:
 
 ```
-node run-upstream.js                       all the units, on both platforms
-node run-upstream.js --only for,spawn      some units ("primitives/for.ol" or just "for")
-node run-upstream.js --no-jvm              browser only (also --no-browser)
+npm run upstream                                # all 97 units, on both platforms
+npm run upstream -- --only for,spawn            # some units ("primitives/for.ol" or just "for")
+npm run upstream -- --no-jvm                    # browser only (also --no-browser)
 ```
 
 Each unit is a service with a `test` operation that checks its own results: it passes if the call
@@ -165,4 +171,3 @@ embedding, local sockets...) are listed in `SKIP` with the reason, and run only 
 
 Results are printed and written to `upstream-results/results.md`; the full output of every failed
 unit goes to `upstream-results/failures.txt`.
-

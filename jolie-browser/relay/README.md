@@ -5,7 +5,7 @@ Connects Jolie programs running in browsers on different machines, and bridges t
 
 ## Quick start
 
-Build the page first (from the repository root: `mvn -pl jolie-browser -DskipTests process-classes`,
+Build the page first (from the repository root: `mvn -f jolie-browser/pom.xml -DskipTests process-classes`,
 add `-Prelease` for the smaller, obfuscated build). It is assembled in `jolie-browser/target/teavm-js`.
 Then, in this folder:
 

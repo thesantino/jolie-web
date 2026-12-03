@@ -149,6 +149,14 @@
                     "replace": "[]"
                 }
             ]
+        },
+        {
+            "name": "exec",
+            "description": "the Exec service running the jolie command: output, arguments, working directory, standard error, a missing program",
+            "programs": [
+                { "file": "cases/exec/exec.ol" }
+            ],
+            "files": ["cases/exec/exec_child.ol", "cases/exec/exec_refused.ol"]
         }
     ]
 }

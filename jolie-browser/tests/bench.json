@@ -23,6 +23,15 @@
             ]
         },
         {
+            "name": "compute-long",
+            "description": "the arithmetic of compute, in one process: the first round alone, then a warm-up of four rounds that is not measured, then ten rounds timed together",
+            "programs": [
+                {
+                    "file": "bench/compute_long.ol"
+                }
+            ]
+        },
+        {
             "name": "services",
             "description": "Java service calls, JSON conversion",
             "programs": [
@@ -68,6 +77,20 @@
             ]
         },
         {
+            "name": "sodep-long",
+            "description": "sodep round trips in one process: the first 500 alone, then 1500 not measured as warm-up, then 5000 timed",
+            "programs": [
+                {
+                    "file": "cases/sodep/sodep_server.ol",
+                    "background": true,
+                    "port": 8090
+                },
+                {
+                    "file": "bench/sodep_client_long.ol"
+                }
+            ]
+        },
+        {
             "name": "sodep-relay",
             "description": "the sodep round trips, through the relay in the browser (two nodes, each with its own WebSocket); on the JVM the same client over TCP on localhost",
             "relay": true,
@@ -82,6 +105,25 @@
                 {
                     "file": "bench/sodep_client_relay.ol",
                     "jvmFile": "bench/sodep_client.ol",
+                    "node": "client"
+                }
+            ]
+        },
+        {
+            "name": "sodep-relay-long",
+            "description": "the phases of sodep-long, through the relay in the browser; on the JVM the same client over TCP on localhost",
+            "relay": true,
+            "programs": [
+                {
+                    "file": "cases/sodep/sodep_server.ol",
+                    "node": "server",
+                    "background": true,
+                    "port": 8090,
+                    "delay": 500
+                },
+                {
+                    "file": "bench/sodep_client_relay_long.ol",
+                    "jvmFile": "bench/sodep_client_long.ol",
                     "node": "client"
                 }
             ]

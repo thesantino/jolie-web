@@ -187,7 +187,7 @@ function excerpt(text) {
 
 async function benchAll(platform, tests, runOne) {
     for (const test of tests) {
-        process.stdout.write(`${platform.padEnd(8)} ${test.name.padEnd(12)}`);
+        process.stdout.write(`${platform.padEnd(8)} ${test.name.padEnd(18)}`);
         for (let run = -WARMUP; run < RUNS; run++) {
             const problem = await runOne(test, run);
             if (problem) {

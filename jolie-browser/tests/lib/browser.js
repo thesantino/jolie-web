@@ -42,20 +42,30 @@ function payload(test, relay) {
 /**
  * Starts the web server and the browser.
  *
- * @returns {Promise<{ runTest: function(object, string=): Promise<object>, close: function(): Promise<void>,
- *          version: string }>} runTest( test, relay ) resolves to { outputs, times, problem,
- *          pageErrors }; relay is the WebSocket URL of a relay, for the tests marked "relay"
+ * @param {string} dist  the build to serve
+ * @param {{ headed?: boolean, overlay?: string | string[] }} options  overlay: folders served at "/"
+ *        too, in order, for the paths the build does not have
+ * @returns {Promise<{ runTest: function(object, string=): Promise<object>, runPayload: function(object):
+ *          Promise<object>, close: function(): Promise<void>, version: string }>} runTest( test, relay )
+ *          resolves to { outputs, times, problem, pageErrors }; relay is the WebSocket URL of a relay,
+ *          for the tests marked "relay"; runPayload does the same for a test already in the form the
+ *          harness receives
  */
-async function openBrowser(dist, { headed = false } = {}) {
+async function openBrowser(dist, { headed = false, overlay = null } = {}) {
     if (!fs.existsSync(path.join(dist, "worker.js"))) {
         console.error(`no build in ${dist} (worker.js missing): build first, or pass --dist`);
         process.exit(2);
     }
     const { chromium } = loadPlaywright();
-    const server = await startServer(dist, path.join(ROOT, "harness"));
+    const server = await startServer(dist, path.join(ROOT, "harness"), overlay);
     const browser = await chromium.launch({ headless: !headed });
 
     async function runTest(test, relay) {
+        return runPayload(payload(test, relay));
+    }
+
+    /* Runs a test given as the harness receives it (see payload): programs with their sources. */
+    async function runPayload(data) {
         const context = await browser.newContext();
         const page = await context.newPage();
         const pageErrors = [];
@@ -63,7 +73,7 @@ async function openBrowser(dist, { headed = false } = {}) {
         try {
             await page.goto(server.url + "/__harness/index.html");
             await page.waitForFunction(() => window.harnessReady === true);
-            const result = await page.evaluate(t => window.runTest(t), payload(test, relay));
+            const result = await page.evaluate(t => window.runTest(t), data);
             return { ...result, pageErrors };
         } catch (e) {
             return { outputs: {}, times: {}, problem: "harness: " + e.message, pageErrors };
@@ -77,7 +87,7 @@ async function openBrowser(dist, { headed = false } = {}) {
         await server.close();
     }
 
-    return { runTest, close, version: browser.version() };
+    return { runTest, runPayload, close, version: browser.version() };
 }
 
 module.exports = { openBrowser };

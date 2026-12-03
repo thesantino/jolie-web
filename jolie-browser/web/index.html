@@ -89,6 +89,8 @@
 </template>
 
 <script type="module">
+    import { createProcesses } from "./processes.js";
+
     /* The example programs shown when the page opens: an http echo server and client, and a program
        reading standard input. */
 
@@ -218,6 +220,16 @@ main {
     const nodeName = () => nodeInput.value.trim() || "localhost";
     const relayUrl = () => relayInput.value.trim() || autoRelay;
 
+    /*
+     * Processes: programs started by other programs with the jolie command (see processes.js). They
+     * have no card: their output goes to the program that started them.
+     */
+    const processes = createProcesses({
+        route, forget,
+        network: () => ({ node: nodeName(), relay: relayUrl() }),
+        workerUrl: () => "./worker.js?v=" + Date.now(),
+    });
+
     nodeInput.value = setting("jolie.node", "node-" + Math.random().toString(36).substring(2, 6));
     relayInput.value = setting("jolie.relay", "");
     remember("jolie.node", nodeInput.value);
@@ -273,7 +285,7 @@ main {
 
     /*
      * Programs: each card has its own worker while the program runs. Stopping a program terminates its
-     * worker, and the router forgets its ports and connections.
+     * worker and its processes, and the router forgets their ports and connections.
      */
 
     const programs = new Set();
@@ -328,6 +340,7 @@ main {
             w.onmessage = e => {
                 const d = e.data;
                 if (route(w, d)) return;
+                if (processes.handle(w, d)) return;
                 switch (d.type) {
                     case "ready":
                         w.postMessage({
@@ -356,6 +369,7 @@ main {
 
         stop(status = "stopped") {
             if (!this.worker) return;
+            processes.killAll(this.worker);
             forget(this.worker);
             this.worker.terminate();
             this.worker = null;

@@ -23,9 +23,10 @@ package jolie.compat;
  * The system properties of the browser build. JolieCompatPlugin redirects every call to
  * {@code System.getProperty( String )} here; the variant with a default value is not redirected.
  *
- * Only the properties that describe the worker's file system are defined, with the values of a Unix
- * system, since that file system ({@code HttpFileSystem}) uses "/" as separator and as working
- * directory. Every other property is undefined, as on a JVM where it was never set.
+ * The properties that describe the worker's file system have the values of a Unix system, since
+ * that file system ({@code HttpFileSystem}) uses "/" as separator; the working directory is the
+ * file system's (see {@code HttpFileSystem.setUserDir}). Every other property is TeaVM's: the few
+ * it defines, and those set with {@code System.setProperty}, which the Runtime service uses.
  *
  * @author Santino Paja
  */
@@ -45,7 +46,7 @@ public final class SystemCompat {
 		}
 		switch( key ) {
 		case "user.dir":
-			return "/";
+			return new java.io.File( "" ).getAbsolutePath();
 		case "file.separator":
 			return "/";
 		case "path.separator":
@@ -53,7 +54,8 @@ public final class SystemCompat {
 		case "line.separator":
 			return "\n";
 		default:
-			return null;
+			// Not redirected: JolieCompatPlugin excludes this class from the rule
+			return System.getProperty( key );
 		}
 	}
 }

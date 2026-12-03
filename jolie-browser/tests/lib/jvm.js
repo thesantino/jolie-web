@@ -127,4 +127,4 @@ async function runTest(jolie, test, { keep = false } = {}) {
     return { runs, problem, cwd };
 }
 
-module.exports = { jolieCommand, jolieVersion, runTest };
+module.exports = { jolieCommand, jolieVersion, runTest, start, stop };

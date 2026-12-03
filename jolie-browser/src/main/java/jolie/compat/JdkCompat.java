@@ -27,7 +27,12 @@ import java.nio.file.Paths;
 import java.util.AbstractSet;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentMap;
+import java.util.function.BiFunction;
 import java.util.SortedSet;
 import java.util.function.Predicate;
 
@@ -42,7 +47,62 @@ import java.util.function.Predicate;
  * @author Santino Paja
  */
 public final class JdkCompat {
+	/*
+	 * The JDK's aliases of the charsets TeaVM has, by upper-case alias. TeaVM knows each charset only
+	 * by its canonical name, so "UTF8" or "latin1", accepted by the JDK, were unsupported.
+	 */
+	private static final Map< String, String > CHARSET_ALIASES = new HashMap<>();
+
+	static {
+		alias( "UTF-8", "UTF8", "unicode-1-1-utf-8" );
+		alias( "US-ASCII", "ASCII", "US", "ISO646-US", "ISO_646.irv:1991", "646", "ANSI_X3.4-1968",
+			"ANSI_X3.4-1986", "IBM367", "cp367", "csASCII", "default", "iso-ir-6", "ascii7" );
+		alias( "ISO-8859-1", "ISO8859_1", "ISO8859-1", "ISO_8859-1", "ISO_8859-1:1987", "ISO_8859_1", "8859_1",
+			"latin1", "l1", "IBM819", "cp819", "819", "csISOLatin1", "iso-ir-100" );
+		alias( "UTF-16", "UTF_16", "utf16", "unicode", "UnicodeBig" );
+		alias( "UTF-16BE", "UTF_16BE", "ISO-10646-UCS-2", "X-UTF-16BE", "UnicodeBigUnmarked" );
+		alias( "UTF-16LE", "UTF_16LE", "X-UTF-16LE", "UnicodeLittleUnmarked" );
+		alias( "UTF-32", "UTF_32", "UTF32" );
+		alias( "UTF-32BE", "UTF_32BE", "X-UTF-32BE" );
+		alias( "UTF-32LE", "UTF_32LE", "X-UTF-32LE" );
+	}
+
+	/* The UTF-32 charsets, which TeaVM lacks (see Utf32Charset) */
+	private static final Map< String, Charset > EXTRA_CHARSETS = new HashMap<>();
+
+	static {
+		EXTRA_CHARSETS.put( "UTF-32", new Utf32Charset( "UTF-32", false, "UTF_32", "UTF32" ) );
+		EXTRA_CHARSETS.put( "UTF-32BE", new Utf32Charset( "UTF-32BE", false, "UTF_32BE", "X-UTF-32BE" ) );
+		EXTRA_CHARSETS.put( "UTF-32LE", new Utf32Charset( "UTF-32LE", true, "UTF_32LE", "X-UTF-32LE" ) );
+	}
+
+	private static void alias( String canonical, String... aliases ) {
+		for( String a : aliases ) {
+			CHARSET_ALIASES.put( a.toUpperCase(), canonical );
+		}
+	}
+
 	private JdkCompat() {}
+
+	/**
+	 * Replaces {@code Charset.forName( String )}, everywhere, also inside TeaVM's own classes (such as
+	 * {@code String( byte[], String )} and {@code String.getBytes( String )}): the JDK's aliases of a
+	 * charset are accepted as well as its canonical name, and the UTF-32 charsets are available too.
+	 *
+	 * @param charsetName the name or an alias of the charset
+	 * @return the charset
+	 * @throws IllegalArgumentException if the name is {@code null}
+	 * @throws java.nio.charset.UnsupportedCharsetException if the charset is not available
+	 */
+	public static Charset charsetForName( String charsetName ) {
+		if( charsetName == null ) {
+			throw new IllegalArgumentException( "Null charset name" );
+		}
+		String canonical = CHARSET_ALIASES.get( charsetName.toUpperCase() );
+		String name = canonical != null ? canonical : charsetName.toUpperCase();
+		Charset extra = EXTRA_CHARSETS.get( name );
+		return extra != null ? extra : Charset.forName( canonical != null ? canonical : charsetName );
+	}
 
 	/**
 	 * Replaces {@code Charset.isSupported( String )}.
@@ -56,12 +116,65 @@ public final class JdkCompat {
 			throw new IllegalArgumentException( "Null charset name" );
 		}
 		try {
-			Charset.forName( charsetName );
+			charsetForName( charsetName );
 			return true;
 		} catch( IllegalArgumentException e ) {
 			// IllegalCharsetNameException and UnsupportedCharsetException both extend it
 			return false;
 		}
+	}
+
+	/**
+	 * Inserted by JolieCompatPlugin before every division and remainder of ints in the interpreter's
+	 * classes: the JVM throws ArithmeticException for a zero divisor, while the JavaScript that TeaVM
+	 * produces computes a result (0) and goes on. Jolie turns the exception into the
+	 * ArithmeticException fault, which programs can handle.
+	 *
+	 * @param divisor the divisor of the division that follows
+	 * @throws ArithmeticException if the divisor is zero
+	 */
+	public static void checkDivisor( int divisor ) {
+		if( divisor == 0 ) {
+			throw new ArithmeticException( "/ by zero" );
+		}
+	}
+
+	/**
+	 * As {@link #checkDivisor( int )}, for longs: TeaVM's long division fails with a JavaScript
+	 * RangeError instead.
+	 *
+	 * @param divisor the divisor of the division that follows
+	 * @throws ArithmeticException if the divisor is zero
+	 */
+	public static void checkDivisor( long divisor ) {
+		if( divisor == 0 ) {
+			throw new ArithmeticException( "/ by zero" );
+		}
+	}
+
+	/**
+	 * Replaces {@code Map.computeIfPresent}, on any map. When the function returns {@code null}, the
+	 * JDK removes the key; TeaVM's ConcurrentHashMap instead keeps it, mapped to {@code null}, so that
+	 * containsKey is true while get returns null. The interpreter's alias tracking (State) relies on
+	 * the removal, and failed with a null dereference on the next variable access. For concurrent maps
+	 * the same result is computed with compute, which TeaVM implements correctly; other maps are left
+	 * to their own method.
+	 *
+	 * @param map the map of the replaced call
+	 * @param key the key
+	 * @param f computes the new value from the current one; {@code null} removes the key
+	 * @param <K> the type of the keys
+	 * @param <V> the type of the values
+	 * @return the new value, or {@code null} if there is none
+	 */
+	public static < K, V > V mapComputeIfPresent( Map< K, V > map, K key,
+		BiFunction< ? super K, ? super V, ? extends V > f ) {
+		Objects.requireNonNull( f );
+		if( map instanceof ConcurrentMap ) {
+			return map.compute( key, ( k, v ) -> v == null ? null : f.apply( k, v ) );
+		}
+		// Not redirected: JolieCompatPlugin excludes this class from the rule
+		return map.computeIfPresent( key, f );
 	}
 
 	/**

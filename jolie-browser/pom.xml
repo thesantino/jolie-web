@@ -14,8 +14,8 @@
     <version>${jolie.version}</version>
     <packaging>jar</packaging>
     <name>jolie-browser</name>
-    <description>The Jolie interpreter compiled to JavaScript with TeaVM, to run Jolie programs in the
-        browser.</description>
+    <description>The Jolie interpreter compiled with TeaVM to JavaScript (or WebAssembly), to run Jolie
+        programs in the browser.</description>
     <url>${jolie.url}</url>
 
     <properties>
@@ -33,6 +33,10 @@
         <browser.debugInformation>true</browser.debugInformation>
         <browser.sourceMaps>true</browser.sourceMaps>
         <browser.optimizationLevel>SIMPLE</browser.optimizationLevel>
+
+        <!-- The target: JavaScript by default; the wasm profile below switches to WebAssembly GC -->
+        <browser.targetType>JAVASCRIPT</browser.targetType>
+        <browser.outputDir>${project.build.directory}/teavm-js</browser.outputDir>
     </properties>
 
     <profiles>
@@ -48,26 +52,64 @@
                 <browser.sourceMaps>false</browser.sourceMaps>
             </properties>
         </profile>
+
+        <!--
+            WebAssembly GC build: mvn -f jolie-browser/pom.xml -DskipTests -Pwasm process-classes
+            Writes the page to target/teavm-wasm, with classes.wasm and TeaVM's loader
+            (classes.wasm-runtime.js) in place of classes.js; worker.js loads whichever is present.
+            Can be combined with the release profile: -Prelease,wasm
+        -->
+        <profile>
+            <id>wasm</id>
+            <properties>
+                <browser.targetType>WEBASSEMBLY_GC</browser.targetType>
+                <browser.outputDir>${project.build.directory}/teavm-wasm</browser.outputDir>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.teavm</groupId>
+                        <artifactId>teavm-maven-plugin</artifactId>
+                        <executions>
+                            <!-- The compile goal does not copy the loader the .wasm file needs -->
+                            <execution>
+                                <id>copy-wasm-runtime</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>copy-webassembly-gc-runtime</goal>
+                                </goals>
+                                <configuration>
+                                    <targetDirectory>${browser.outputDir}</targetDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
     <build>
         <plugins>
-            <!-- Compiles the interpreter and the compatibility layer to target/teavm-js/classes.js -->
+            <!--
+                Compiles the interpreter and the compatibility layer to target/teavm-js/classes.js
+                (with -Pwasm: target/teavm-wasm/classes.wasm)
+            -->
             <plugin>
                 <groupId>org.teavm</groupId>
                 <artifactId>teavm-maven-plugin</artifactId>
                 <version>${teavm.version}</version>
                 <executions>
                     <execution>
-                        <id>compile-jolie-js</id>
+                        <id>compile-jolie</id>
                         <phase>process-classes</phase>
                         <goals>
                             <goal>compile</goal>
                         </goals>
                         <configuration>
                             <mainClass>jolie.JolieJS</mainClass>
-                            <targetType>JAVASCRIPT</targetType>
-                            <targetDirectory>${project.build.directory}/teavm-js</targetDirectory>
+                            <targetType>${browser.targetType}</targetType>
+                            <targetDirectory>${browser.outputDir}</targetDirectory>
                             <jsModuleType>ES2015</jsModuleType>
                             <optimizationLevel>${browser.optimizationLevel}</optimizationLevel>
                             <minifying>${browser.minifying}</minifying>
@@ -83,10 +125,10 @@
             </plugin>
 
             <!--
-                Assembles the runnable page in target/teavm-js, next to classes.js: the page sources
-                (web/), and the Jolie standard library from the repository: the include files, served
-                next to index.html, and the packages, served under /packages (the package path of
-                JolieJS).
+                Assembles the runnable page next to the compiled interpreter (target/teavm-js, or
+                target/teavm-wasm): the page sources (web/), and the Jolie standard library from the
+                repository: the include files, served next to index.html, and the packages, served
+                under /packages (the package path of JolieJS).
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -100,7 +142,7 @@
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-                            <outputDirectory>${project.build.directory}/teavm-js</outputDirectory>
+                            <outputDirectory>${browser.outputDir}</outputDirectory>
                             <resources>
                                 <resource>
                                     <directory>${project.basedir}/web</directory>
@@ -152,6 +194,18 @@
             <version>${jolie.version}</version>
         </dependency>
 
+        <!-- Communication media besides socket: local (in-process services) and auto -->
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>local</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>auto</artifactId>
+            <version>${jolie.version}</version>
+        </dependency>
+
         <!-- Protocols -->
         <dependency>
             <groupId>org.jolie-lang</groupId>
@@ -181,6 +235,18 @@
         <dependency>
             <groupId>org.jolie-lang</groupId>
             <artifactId>coreJavaServices</artifactId>
+            <version>${jolie.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- The monitoring service (StandardMonitor) -->
+        <dependency>
+            <groupId>org.jolie-lang</groupId>
+            <artifactId>monitorJavaServices</artifactId>
             <version>${jolie.version}</version>
             <exclusions>
                 <exclusion>

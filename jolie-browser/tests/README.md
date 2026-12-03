@@ -143,3 +143,26 @@ For numbers to publish: build with obfuscation on (the production setting), clos
 plug in the laptop, and use enough runs (`--runs 10`) that the minimum and maximum are close to the
 median. The JVM is measured cold, like the browser: the JIT has little time to warm up in these short
 programs, which is also how a Jolie program usually starts.
+
+## Jolie's own tests
+
+`run-upstream.js` runs the tests that come with the interpreter, in the `test` folder of the Jolie
+repository (by default `../../test`, next to `jolie-browser`), on the JVM and in the browser:
+
+```
+node run-upstream.js                       all the units, on both platforms
+node run-upstream.js --only for,spawn      some units ("primitives/for.ol" or just "for")
+node run-upstream.js --no-jvm              browser only (also --no-browser)
+```
+
+Each unit is a service with a `test` operation that checks its own results: it passes if the call
+returns, and fails with a fault otherwise, so no recorded output is needed. The script runs one unit
+at a time with a small driver, the equivalent of Jolie's `test.ol` for a single unit, unchanged on
+both platforms: on the JVM in the test folder, as Jolie's build does; in the browser as a program of
+the harness, with the test folder served at `/` next to the build, so that units find their files at
+the same relative paths. Units that need what the browser cannot offer (XML, JDBC, JavaScript
+embedding, local sockets...) are listed in `SKIP` with the reason, and run only on the JVM.
+
+Results are printed and written to `upstream-results/results.md`; the full output of every failed
+unit goes to `upstream-results/failures.txt`.
+

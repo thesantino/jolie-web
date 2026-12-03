@@ -20,6 +20,7 @@
 package jolie;
 
 import java.io.ByteArrayInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.net.URI;
@@ -30,14 +31,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
+import jolie.compat.DebugOptions;
 import jolie.compat.Diagnostics;
+import jolie.compat.FileUrls;
 import jolie.compat.JavaServices;
+import jolie.compat.Media;
 import jolie.compat.Output;
 import jolie.compat.Protocols;
 import jolie.compat.fs.HttpFileSystem;
 import jolie.compat.io.PageOutputStream;
 import jolie.compat.io.Stdin;
 import jolie.compat.net.VirtualNetwork;
+import jolie.compat.proc.ParentProcess;
+import jolie.compat.proc.Processes;
+import jolie.compat.shim.jolie.cli.CommandLineException;
+import jolie.compat.shim.jolie.cli.CommandLineParser;
+import jolie.lang.parse.ParserException;
 import jolie.lang.parse.Scanner;
 import jolie.lang.parse.SemanticVerifier;
 import jolie.lang.parse.ast.ServiceNode;
@@ -105,6 +114,65 @@ public class JolieJS {
 		stopProgram( name );
 		new Thread( () -> runProgram( name, source ) ).start();
 		return "started";
+	}
+
+	/**
+	 * Sets the working directory of this worker, against which relative paths are resolved (by default
+	 * "/"). Called by worker.js before start, when the page gives a directory.
+	 *
+	 * @param dir the working directory, an absolute path
+	 */
+	@JSExport
+	public static void chdir( String dir ) {
+		init();
+		FILES.setUserDir( dir );
+	}
+
+	/**
+	 * Runs a program as a process of another program: the jolie command started by
+	 * {@code ProcessBuilder} in the parent's worker (see {@link Processes}). The arguments are those of
+	 * the command line interface; standard output and standard error go to the parent instead of the
+	 * page, and the exit code, as the command line interface would set it, is reported to the parent
+	 * when the program ends.
+	 *
+	 * @param name the name of the program, used for its messages to the page
+	 * @param args the arguments of the jolie command, separated by "\0"
+	 * @param dir the working directory of the program, an absolute path
+	 * @return a short status message for the caller
+	 */
+	@JSExport
+	public static String exec( String name, String args, String dir ) {
+		init();
+		System.setOut( new PrintStream( ParentProcess.stream( 1 ), true ) );
+		System.setErr( new PrintStream( ParentProcess.stream( 2 ), true ) );
+		FILES.setUserDir( dir );
+		String[] argv = args.isEmpty() ? new String[ 0 ] : args.split( "\0", -1 );
+		new Thread( () -> runCommand( name, argv ) ).start();
+		return "started";
+	}
+
+	/**
+	 * Called by worker.js when a process started by this worker's program sends output.
+	 *
+	 * @param id the process
+	 * @param fd 1 for standard output, 2 for standard error
+	 * @param data the bytes, one character per byte
+	 */
+	@JSExport
+	public static void procData( int id, int fd, String data ) {
+		Processes.data( id, fd, data );
+	}
+
+	/**
+	 * Called by worker.js when a process started by this worker's program has ended, after all its
+	 * output.
+	 *
+	 * @param id the process
+	 * @param code the exit code
+	 */
+	@JSExport
+	public static void procExit( int id, int code ) {
+		Processes.exit( id, code );
 	}
 
 	/**
@@ -312,6 +380,7 @@ public class JolieJS {
 		}
 		initialized = true;
 		VirtualFileSystemProvider.setInstance( FILES );
+		URL.setURLStreamHandlerFactory( new FileUrls() );
 
 		System.setOut( new PrintStream( new PageOutputStream( "" ), true ) );
 		System.setErr( new PrintStream( new PageOutputStream( "[err] " ), true ) );
@@ -341,6 +410,9 @@ public class JolieJS {
 		JavaServices.register( "joliex.lang.reflection.Reflection", joliex.lang.reflection.Reflection::new );
 		JavaServices.register( "joliex.meta.MetaJolie", joliex.meta.MetaJolie::new );
 		JavaServices.register( "joliex.lang.inspector.Inspector", joliex.lang.inspector.Inspector::new );
+		// Processes are Web Workers, and only the jolie command can be run (see jolie.compat.proc)
+		JavaServices.register( "joliex.util.ExecService", joliex.util.ExecService::new );
+		JavaServices.register( "joliex.monitoring.StandardMonitor", joliex.monitoring.StandardMonitor::new );
 
 		// The FileService constructor declares a checked exception
 		JavaServices.register( "joliex.io.FileService", () -> {
@@ -353,12 +425,18 @@ public class JolieJS {
 
 		/*
 		 * Services that are not registered: - SchedulerService and MustacheService depend on libraries that
-		 * have not been ported (Quartz and mustache.java); - DatabaseService, ExecService, NetworkService,
-		 * SMTPService, XMPPService and SwingService need capabilities that a browser does not offer; -
-		 * XmlUtils and WebServicesUtils need a complete XML implementation, while the browser build only
-		 * provides stubs; - AstService lives in a separate module (javaServices/ast), which is not part of
-		 * this build.
+		 * have not been ported (Quartz and mustache.java); - DatabaseService, NetworkService, SMTPService,
+		 * XMPPService and SwingService need capabilities that a browser does not offer; - XmlUtils and
+		 * WebServicesUtils need a complete XML implementation, while the browser build only provides stubs;
+		 * - AstService lives in a separate module (javaServices/ast), which is not part of this build.
 		 */
+
+		/*
+		 * Communication media besides socket (which CommCore creates itself): local, for services in the
+		 * same interpreter, and auto, which reads the actual location from a file.
+		 */
+		Media.register( "local", jolie.net.LocalCommChannelFactory::new, jolie.net.LocalListenerFactory::new );
+		Media.register( "auto", jolie.net.auto.AutoChannelFactory::new, jolie.net.auto.AutoListenerFactory::new );
 
 		Protocols.register( "sodep", jolie.net.SodepProtocolFactory::new );
 
@@ -421,6 +499,55 @@ public class JolieJS {
 	}
 
 	/*
+	 * Body of the thread started by exec(): what the command line interface's main method does, with
+	 * the same exit codes and messages on standard error (the message of the exception, or its stack
+	 * trace with --stackTraces).
+	 */
+	private static void runCommand( String name, String[] args ) {
+		boolean stackTraces = false;
+		for( String a : args ) {
+			stackTraces |= a.equals( "--stackTraces" );
+		}
+		int code = 0;
+		try {
+			CommandLineParser parser = new CommandLineParser( args, JolieJS.class.getClassLoader() );
+			Interpreter interpreter =
+				new Interpreter( parser.getInterpreterConfiguration(), Optional.of( Value.create() ),
+					Optional.empty() );
+			RUNNING.put( name, interpreter );
+			interpreter.run();
+			interpreter.exit( 100 );
+			RUNNING.remove( name, interpreter );
+		} catch( CommandLineException e ) {
+			System.out.println( e.getMessage() );
+		} catch( FileNotFoundException e ) {
+			printErr( new FileNotFoundException( "File not found " + e.getMessage() ), stackTraces );
+			code = 1;
+		} catch( IOException e ) {
+			printErr( e, stackTraces );
+			code = 2;
+		} catch( InterpreterException e ) {
+			printErr( e.getCause() instanceof ParserException ? e.getCause() : e, stackTraces );
+			code = 3;
+		} catch( Throwable e ) {
+			printErr( e, stackTraces );
+			code = 4;
+		}
+		System.out.flush();
+		System.err.flush();
+		ParentProcess.exitCode( code );
+		Output.exited( name );
+	}
+
+	private static void printErr( Throwable e, boolean stackTrace ) {
+		if( stackTrace ) {
+			e.printStackTrace();
+		} else {
+			System.err.println( e.getMessage() );
+		}
+	}
+
+	/*
 	 * The equivalent of the configuration that the command line interface builds from its arguments,
 	 * with the defaults of a plain "jolie program.ol" invocation.
 	 */
@@ -433,7 +560,7 @@ public class JolieJS {
 			ms, CHARSET, new String[ 0 ],
 			new HashMap< String, Scanner.Token >(),
 			new JolieClassLoader( new URL[ 0 ], JolieJS.class.getClassLoader() ), false, false,
-			false, "all", "console", false, false, 5L * 60 * 1000,
+			false, "all", "console", false, DebugOptions.stackTraces(), 5L * 60 * 1000,
 			Level.INFO, PACKAGE_PATHS, "Main",
 			Optional.empty() );
 	}

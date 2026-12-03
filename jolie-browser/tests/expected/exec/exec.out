@@ -1,0 +1,8 @@
+exit code: 0
+output: [child: hello world]
+child: echoed
+echoed exit code: 0
+from procdir: [child: elsewhere]
+unhandled IOException reported: true
+ConnectException reported: true
+missing program: IOException

@@ -33,11 +33,14 @@ import org.teavm.model.MethodReference;
 import org.teavm.model.Program;
 import org.teavm.model.ValueType;
 import org.teavm.model.Variable;
+import org.teavm.model.instructions.BinaryInstruction;
+import org.teavm.model.instructions.BinaryOperation;
 import org.teavm.model.instructions.ConstructInstruction;
 import org.teavm.model.instructions.GetFieldInstruction;
 import org.teavm.model.instructions.InvocationType;
 import org.teavm.model.instructions.InvokeInstruction;
 import org.teavm.model.instructions.NullConstantInstruction;
+import org.teavm.model.instructions.NumericOperandType;
 import org.teavm.vm.spi.TeaVMHost;
 import org.teavm.vm.spi.TeaVMPlugin;
 
@@ -52,7 +55,8 @@ import org.teavm.vm.spi.TeaVMPlugin;
  * <ul>
  * <li>calls to such APIs are redirected to static replacements in {@code jolie.compat};</li>
  * <li>the construction of a few classes is redirected to a browser implementation, or dropped;</li>
- * <li>a few methods that cannot work in the browser are removed.</li>
+ * <li>a few methods that cannot work in the browser are removed;</li>
+ * <li>integer divisions in the interpreter's classes check for a zero divisor, as on the JVM.</li>
  * </ul>
  *
  * Every rewrite of a method call is one rule in the table of {@link Rewriter}. The plugin is
@@ -88,6 +92,8 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 		private static final String STDIN = COMPAT + "io.Stdin";
 		private static final String CONSOLE_SERVICE = "joliex.io.ConsoleService";
 		private static final String CONSOLE_INPUT_THREAD = "joliex.io.ConsoleService$ConsoleInputThread";
+		private static final String EXEC_SERVICE = "joliex.util.ExecService";
+		private static final String EXEC_GOBBLER = "joliex.util.ExecService$StreamGobbler";
 		private static final String SELECTOR_THREAD = "jolie.net.CommCore$SelectorThread";
 
 		private static ValueType obj( String className ) {
@@ -155,6 +161,14 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 		private static final MethodReference THREAD_SET_CL =
 			ref( COMPAT + "ThreadCompat", "setContextClassLoader", obj( "java.lang.Thread" ), CLASS_LOADER,
 				ValueType.VOID );
+		private static final MethodReference THREAD_START =
+			ref( COMPAT + "ThreadCompat", "start", obj( "java.lang.Thread" ), ValueType.VOID );
+		private static final MethodReference THREAD_IS_ALIVE =
+			ref( COMPAT + "ThreadCompat", "isAlive", obj( "java.lang.Thread" ), ValueType.BOOLEAN );
+		private static final MethodReference THREAD_JOIN =
+			ref( COMPAT + "ThreadCompat", "join", obj( "java.lang.Thread" ), ValueType.VOID );
+		private static final MethodReference THREAD_IS_KILLED =
+			ref( COMPAT + "ThreadCompat", "isKilled", obj( "jolie.ExecutionThread" ), ValueType.BOOLEAN );
 		private static final MethodReference CL_FIND_LOADED =
 			ref( COMPAT + "ClassLoaderCompat", "findLoadedClass", CLASS_LOADER, STRING, obj( "java.lang.Class" ) );
 		private static final MethodReference CL_GET_PARENT =
@@ -187,8 +201,23 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 		private static final MethodReference PROTOCOL_FACTORY =
 			ref( COMPAT + "Protocols", "create", OBJECT, STRING, obj( "jolie.net.CommCore" ),
 				obj( "jolie.net.ext.CommProtocolFactory" ) );
+		private static final MethodReference MEDIUM_CHANNEL_FACTORY =
+			ref( COMPAT + "Media", "createChannelFactory", OBJECT, STRING, obj( "jolie.net.CommCore" ),
+				obj( "jolie.net.ext.CommChannelFactory" ) );
+		private static final MethodReference MEDIUM_LISTENER_FACTORY =
+			ref( COMPAT + "Media", "createListenerFactory", OBJECT, STRING, obj( "jolie.net.CommCore" ),
+				obj( "jolie.net.ext.CommListenerFactory" ) );
 
 		// JDK methods that TeaVM lacks or implements incorrectly
+		private static final MethodReference CHARSET_FOR_NAME =
+			ref( COMPAT + "JdkCompat", "charsetForName", STRING, obj( "java.nio.charset.Charset" ) );
+		private static final MethodReference MAP_COMPUTE_IF_PRESENT =
+			ref( COMPAT + "JdkCompat", "mapComputeIfPresent", obj( "java.util.Map" ), OBJECT,
+				obj( "java.util.function.BiFunction" ), OBJECT );
+		private static final MethodReference CHECK_INT_DIVISOR =
+			ref( COMPAT + "JdkCompat", "checkDivisor", ValueType.INTEGER, ValueType.VOID );
+		private static final MethodReference CHECK_LONG_DIVISOR =
+			ref( COMPAT + "JdkCompat", "checkDivisor", ValueType.LONG, ValueType.VOID );
 		private static final MethodReference CHARSET_IS_SUPPORTED =
 			ref( COMPAT + "JdkCompat", "charsetIsSupported", STRING, ValueType.BOOLEAN );
 		private static final MethodReference CHARSET_TO_STRING =
@@ -208,6 +237,11 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 			ref( STDIN, "consoleReadLine", OBJECT, STRING );
 		private static final MethodReference CONSOLE_READ_PASSWORD =
 			ref( STDIN, "consoleReadPassword", OBJECT, ValueType.arrayOf( ValueType.CHARACTER ) );
+
+		// Reflection
+		private static final MethodReference METHOD_INVOKE =
+			ref( COMPAT + "ReflectCompat", "invoke", obj( "java.lang.reflect.Method" ), OBJECT,
+				ValueType.arrayOf( OBJECT ), OBJECT );
 
 		/*
 		 * Classes whose construction is redirected to a browser implementation with the same constructors.
@@ -248,8 +282,8 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 			notIn( RESOURCES, toStatic( "java.lang.ClassLoader", "getResources", 1, CL_GET_RESOURCES ) ),
 			retarget( "java.lang.ClassLoader", "getSystemResources", 1, CL_GET_SYSTEM_RESOURCES ),
 
-			// System, runtime, logging and locale. LoggerCompat calls the real Logger.log.
-			retarget( "java.lang.System", "getProperty", 1, SYSTEM_GET_PROPERTY ),
+			// System, runtime, logging and locale. SystemCompat and LoggerCompat call the real methods.
+			notIn( COMPAT + "SystemCompat", retarget( "java.lang.System", "getProperty", 1, SYSTEM_GET_PROPERTY ) ),
 			toStatic( "java.lang.Runtime", "availableProcessors", 0, RUNTIME_PROCESSORS ),
 			toStatic( "java.lang.Runtime", "halt", 1, RUNTIME_HALT ),
 			toStatic( "java.util.logging.Logger", "setLevel", 1, LOGGER_SET_LEVEL ),
@@ -261,11 +295,24 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 			// such as JolieExecutorThread.
 			this::threadWithoutGroup,
 			toStatic( null, "setContextClassLoader", 1, THREAD_SET_CL ),
+			// ExecService checks and joins its StreamGobbler even when it never started it, and in TeaVM a
+			// thread counts as alive from its creation (see ThreadCompat.start)
+			in( EXEC_SERVICE, toStatic( EXEC_GOBBLER, "start", 0, THREAD_START ) ),
+			in( EXEC_SERVICE, toStatic( EXEC_GOBBLER, "isAlive", 0, THREAD_IS_ALIVE ) ),
+			in( EXEC_SERVICE, toStatic( EXEC_GOBBLER, "join", 0, THREAD_JOIN ) ),
+			// Loops of Jolie programs give other threads a chance to run (see ThreadCompat.isKilled).
+			// Only ExecutionThread and its subclasses define isKilled.
+			notIn( COMPAT + "ThreadCompat", toStatic( null, "isKilled", 0, THREAD_IS_KILLED ) ),
 			toStatic( "jolie.JolieClassLoader", "findLoadedClass", ANY_ARGS, CL_FIND_LOADED ),
 			toStatic( "jolie.JolieClassLoader", "getParent", ANY_ARGS, CL_GET_PARENT ),
 			toStatic( "jolie.JolieClassLoader", "findResource", ANY_ARGS, CL_FIND_RESOURCE ),
 			toStatic( "jolie.JolieClassLoader", "addURL", ANY_ARGS, CL_ADD_URL ),
 			toStatic( "java.lang.ClassLoader", "loadClass", 1, CL_LOAD_CLASS ),
+
+			// Reflection. Method.invoke as in the JDK: exceptions of the invoked method are wrapped in
+			// InvocationTargetException, which JavaService turns into fault responses. ReflectCompat calls
+			// the real Method.invoke.
+			notIn( COMPAT + "ReflectCompat", toStatic( "java.lang.reflect.Method", "invoke", 2, METHOD_INVOKE ) ),
 
 			// Scheduled executor of the interpreter
 			toStatic( "java.util.concurrent.ScheduledExecutorService", "shutdownNow", 0, SCHED_SHUTDOWN_NOW ),
@@ -273,18 +320,26 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 			toStatic( "java.util.concurrent.ScheduledExecutorService", "awaitTermination", 2, SCHED_AWAIT ),
 			toStatic( "java.util.concurrent.ScheduledExecutorService", "schedule", 3, SCHED_SCHEDULE ),
 
-			// Jolie Java services, embedding, protocols and networking. CommCore never gets a selector
+			// Jolie Java services, embedding, protocols, media and networking. CommCore never gets a selector
 			// thread, since sockets are replaced by the virtual network: its construction is replaced by
 			// null in rewriteConstruct, and the calls on it are dropped.
 			toStatic( "jolie.runtime.embedding.JavaServiceNodeLoader", "loadJavaClass", 1, JAVA_SERVICE_CREATE ),
 			toStatic( "jolie.Interpreter", "getEmbeddedServiceLoaderFactory", 1, EMBEDDING_FACTORY ),
 			toStatic( "jolie.JolieClassLoader", "createCommProtocolFactory", 2, PROTOCOL_FACTORY ),
+			toStatic( "jolie.JolieClassLoader", "createCommChannelFactory", 2, MEDIUM_CHANNEL_FACTORY ),
+			toStatic( "jolie.JolieClassLoader", "createCommListenerFactory", 2, MEDIUM_LISTENER_FACTORY ),
 			this::redirectedConstructor,
 			delete( SELECTOR_THREAD, "<init>" ),
 			delete( "java.nio.channels.Selector", "wakeup" ),
 
-			// JDK methods that TeaVM lacks or implements incorrectly
+			// JDK methods that TeaVM lacks or implements incorrectly. Charset.forName is redirected also in
+			// TeaVM's own classes (String), so that charset aliases work everywhere; JdkCompat calls the
+			// real one.
+			notIn( COMPAT + "JdkCompat", retarget( "java.nio.charset.Charset", "forName", 1, CHARSET_FOR_NAME ) ),
 			retarget( "java.nio.charset.Charset", "isSupported", 1, CHARSET_IS_SUPPORTED ),
+			// computeIfPresent matches any owner (Map, ConcurrentMap, ConcurrentHashMap...), since the
+			// declared type of a map is often an interface
+			notIn( COMPAT + "JdkCompat", toStatic( null, "computeIfPresent", 2, MAP_COMPUTE_IF_PRESENT ) ),
 			toStatic( "java.nio.charset.Charset", "toString", 0, CHARSET_TO_STRING ),
 			retarget( "java.util.Collections", "unmodifiableSortedSet", 1, UNMODIFIABLE_SORTED_SET ),
 			toStatic( "java.io.File", "toPath", 0, FILE_TO_PATH ),
@@ -333,6 +388,8 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 							rewriteConstruct( (ConstructInstruction) ins );
 						} else if( ins instanceof GetFieldInstruction ) {
 							rewriteGetField( (GetFieldInstruction) ins );
+						} else if( ins instanceof BinaryInstruction ) {
+							checkDivision( (BinaryInstruction) ins );
 						}
 					}
 				}
@@ -385,6 +442,35 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 				&& g.getField().getFieldName().equals( "in" ) ) {
 				replaceWithNull( g, g.getReceiver() );
 			}
+		}
+
+		/*
+		 * Puts a call to JdkCompat.checkDivisor before an int or long division or remainder in the classes
+		 * of Jolie (jolie.*, joliex.*): in the JavaScript TeaVM produces, a zero divisor does not raise
+		 * ArithmeticException, which Jolie turns into the fault of the same name. Other classes are left as
+		 * they are, to keep their code unchanged.
+		 */
+		private void checkDivision( BinaryInstruction b ) {
+			if( b.getOperation() != BinaryOperation.DIVIDE && b.getOperation() != BinaryOperation.MODULO ) {
+				return;
+			}
+			if( !(current.startsWith( "jolie." ) || current.startsWith( "joliex." )) || current.startsWith( COMPAT ) ) {
+				return;
+			}
+			MethodReference check;
+			if( b.getOperandType() == NumericOperandType.INT ) {
+				check = CHECK_INT_DIVISOR;
+			} else if( b.getOperandType() == NumericOperandType.LONG ) {
+				check = CHECK_LONG_DIVISOR;
+			} else {
+				return;
+			}
+			InvokeInstruction call = new InvokeInstruction();
+			call.setType( InvocationType.SPECIAL );
+			call.setMethod( check );
+			call.setArguments( b.getSecondOperand() );
+			call.setLocation( b.getLocation() );
+			b.insertPrevious( call );
 		}
 
 		/*

@@ -6,7 +6,8 @@
         "record": "node record-jvm.js",
         "test": "node run-browser.js",
         "selftest": "node --test lib/compare.test.js",
-        "bench": "node bench.js"
+        "bench": "node bench.js",
+        "upstream": "node run-upstream.js"
     },
     "devDependencies": {
         "playwright": "^1.48.0"

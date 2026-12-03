@@ -21,6 +21,7 @@ package jolie.compat.net;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.net.ConnectException;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
@@ -223,7 +224,7 @@ public final class VirtualNetwork {
 			q = LISTENERS.get( port );
 		}
 		if( q == null ) {
-			throw new IOException( "connection refused: port " + port );
+			throw new ConnectException( "Connection refused" );
 		}
 		Connection c = new Connection();
 		q.offer( c );
@@ -248,7 +249,7 @@ public final class VirtualNetwork {
 		NetJs.connect( host == null ? "localhost" : host, port, register( p ) );
 		await( p );
 		if( p.conn == null ) {
-			throw new IOException( "connection refused: " + host + ":" + port );
+			throw new ConnectException( "Connection refused" );
 		}
 		return p.conn;
 	}

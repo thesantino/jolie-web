@@ -5,6 +5,9 @@
 // run-browser.js calls window.runTest(test) through Playwright and gets back what each program
 // printed.
 
+// Processes (the jolie command run by a program): the same module as index.html, from the build
+import { createProcesses } from "/processes.js";
+
 const SETTLE_MS = 300;
 
 // ---------------------------------------------------------------- virtual network router
@@ -54,6 +57,22 @@ function forget(w) {
     }
 }
 
+// ---------------------------------------------------------------- processes
+// Programs started by other programs; their output goes to the program that started them.
+
+// Their steps are added to the parent's output as "[debug] " lines: logged, so not compared, but
+// shown in the raw output of a failed test.
+const runsByWorker = new Map();     // worker -> run
+const processes = createProcesses({
+    route, forget,
+    network: () => ({}),
+    workerUrl: () => "/worker.js?v=" + Date.now(),
+    log: (w, text) => {
+        const run = runsByWorker.get(w);
+        if (run) run.output += "[debug] [process] " + text + "\n";
+    },
+});
+
 // ---------------------------------------------------------------- persistent folder
 
 async function resetStorage(files) {
@@ -101,16 +120,18 @@ function startProgram(program) {
 
     const w = new Worker("/worker.js?v=" + Date.now(), { type: "module" });
     run.worker = w;
+    runsByWorker.set(w, run);
     w.onmessage = e => {
         const d = e.data;
         if (d.type === "listen") { run.ports.add(d.port); onListen?.(d.port); }
         if (route(w, d)) return;
+        if (processes.handle(w, d)) return;
         switch (d.type) {
             case "ready":
                 run.times.ready = elapsed();
                 run.times.worker = d.times || null;
                 // node and relay: only for tests through the relay (see bench.js)
-                w.postMessage({ type: "start", name: program.name, source: program.source, node: program.node, relay: program.relay });
+                w.postMessage({ type: "start", name: program.name, source: program.source, node: program.node, relay: program.relay, dir: program.dir, stackTraces: program.stackTraces });
                 break;
             case "started":
                 run.times.started = d.times || null;
@@ -149,6 +170,7 @@ function startProgram(program) {
 }
 
 function stopProgram(run) {
+    processes.killAll(run.worker);
     forget(run.worker);
     run.worker.terminate();
 }

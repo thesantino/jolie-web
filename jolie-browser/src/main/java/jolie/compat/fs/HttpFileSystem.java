@@ -179,6 +179,16 @@ public final class HttpFileSystem implements VirtualFileSystem {
 		return "/" + String.join( "/", parts );
 	}
 
+	/**
+	 * Sets the working directory, against which relative paths are resolved. A program run as a process
+	 * (JolieJS.exec) gets the directory it was started in.
+	 *
+	 * @param dir an absolute path
+	 */
+	public void setUserDir( String dir ) {
+		memory.setUserDir( dir );
+	}
+
 	private static String child( String dir, String name ) {
 		return dir.equals( "/" ) ? "/" + name : dir + "/" + name;
 	}

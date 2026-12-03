@@ -17,3 +17,7 @@ test/extensions/private/WS-test/lib/
 test/library/private/DB-test/lib/
 .vscode/tasks.json
 release-tools/release
+jolie-browser/relay/package-lock.json
+jolie-browser/relay/node_modules/.package-lock.json
+test/
+jolie-browser/relay/node_modules/

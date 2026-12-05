@@ -93,6 +93,8 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 		private static final String CONSOLE_SERVICE = "joliex.io.ConsoleService";
 		private static final String CONSOLE_INPUT_THREAD = "joliex.io.ConsoleService$ConsoleInputThread";
 		private static final String EXEC_SERVICE = "joliex.util.ExecService";
+		private static final String LOCAL_COMM_CHANNEL = "jolie.net.LocalCommChannel";
+		private static final String LOCAL_CHANNEL_REFERENCE = COMPAT + "LocalChannelReference";
 		private static final String EXEC_GOBBLER = "joliex.util.ExecService$StreamGobbler";
 		private static final String SELECTOR_THREAD = "jolie.net.CommCore$SelectorThread";
 
@@ -329,6 +331,9 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 			toStatic( "jolie.JolieClassLoader", "createCommChannelFactory", 2, MEDIUM_CHANNEL_FACTORY ),
 			toStatic( "jolie.JolieClassLoader", "createCommListenerFactory", 2, MEDIUM_LISTENER_FACTORY ),
 			this::redirectedConstructor,
+			// The weak reference of a local channel to the interpreter it sends to, for diagnostics (see
+			// LocalChannelReference). The "new" instruction is rewritten in rewriteConstruct.
+			in( LOCAL_COMM_CHANNEL, this::localChannelReference ),
 			delete( SELECTOR_THREAD, "<init>" ),
 			delete( "java.nio.channels.Selector", "wakeup" ),
 
@@ -426,6 +431,8 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 				c.setType( NEW_TYPE.get( type ) );
 			} else if( type.equals( SELECTOR_THREAD ) ) {
 				replaceWithNull( c, c.getReceiver() );
+			} else if( current.equals( LOCAL_COMM_CHANNEL ) && type.equals( "java.lang.ref.WeakReference" ) ) {
+				c.setType( LOCAL_CHANNEL_REFERENCE );
 			} else if( current.equals( CONSOLE_INPUT_THREAD ) && type.equals( "java.io.FileInputStream" ) ) {
 				// Standard input comes from Stdin.newInputStream instead
 				replaceWithNull( c, c.getReceiver() );
@@ -498,6 +505,20 @@ public class JolieCompatPlugin implements TeaVMPlugin {
 				Variable name = inv.getArguments().get( 1 );
 				inv.setMethod( THREAD_INIT_NAME );
 				inv.setArguments( name );
+				return true;
+			}
+			return false;
+		}
+
+		/*
+		 * Redirects the constructor call of WeakReference to LocalChannelReference, which has the same
+		 * constructor (used only in LocalCommChannel, see the rules).
+		 */
+		private boolean localChannelReference( InvokeInstruction inv ) {
+			MethodReference m = inv.getMethod();
+			if( m.getClassName().equals( "java.lang.ref.WeakReference" ) && m.getName().equals( "<init>" )
+				&& inv.getArguments().size() == 1 ) {
+				inv.setMethod( new MethodReference( LOCAL_CHANNEL_REFERENCE, m.getDescriptor() ) );
 				return true;
 			}
 			return false;

@@ -38,4 +38,23 @@ public final class DebugOptions {
 	 */
 	@JSBody( script = "return !!self.jolieStackTraces;" )
 	public static native boolean stackTraces();
+
+	/**
+	 * Returns {@code true} if local channels should keep the interpreters they send to alive (see
+	 * {@link LocalChannelReference}): an experiment on the lifecycle of embedded services, off by
+	 * default.
+	 *
+	 * @return {@code true} if local channels hold their interpreter strongly
+	 */
+	@JSBody( script = "return !!self.jolieKeepEmbedded;" )
+	public static native boolean keepEmbedded();
+
+	/**
+	 * Returns {@code true} if diagnostic messages should be printed on the standard error, such as the
+	 * collection of an interpreter that a local channel sends to (see {@link LocalChannelReference}).
+	 *
+	 * @return {@code true} if diagnostic messages are requested
+	 */
+	@JSBody( script = "return !!self.jolieDiagnostics;" )
+	public static native boolean diagnostics();
 }

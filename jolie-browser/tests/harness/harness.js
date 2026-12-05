@@ -131,7 +131,7 @@ function startProgram(program) {
                 run.times.ready = elapsed();
                 run.times.worker = d.times || null;
                 // node and relay: only for tests through the relay (see bench.js)
-                w.postMessage({ type: "start", name: program.name, source: program.source, node: program.node, relay: program.relay, dir: program.dir, stackTraces: program.stackTraces });
+                w.postMessage({ type: "start", name: program.name, source: program.source, node: program.node, relay: program.relay, dir: program.dir, stackTraces: program.stackTraces, diagnostics: program.diagnostics, keepEmbedded: program.keepEmbedded });
                 break;
             case "started":
                 run.times.started = d.times || null;

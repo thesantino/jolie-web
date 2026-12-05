@@ -1,0 +1,2 @@
+ITEM T2.sub_type[0] field: "documentation of field"
+ITEM T2.sub_type[1] recursion: ""

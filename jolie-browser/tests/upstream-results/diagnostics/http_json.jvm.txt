@@ -1,0 +1,8 @@
+SAME AB true
+SAME BA true
+<<<AB
+{"sameName":{"anArray":["Should be wrapped in an array"],"sameName":""}}
+>>>AB
+<<<BA
+{"sameName":{"anArray":["Should be wrapped in an array"],"sameName":""}}
+>>>BA

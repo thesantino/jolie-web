@@ -1,0 +1,6 @@
+ITEM operations[0] owOperation1: "one-way op1 documentation"
+ITEM operations[1] owOperation2: "a backward comment for the request"
+ITEM operations[2] rrOperation1: "request-response op1 documentation"
+ITEM operations[3] rrOperation2: "request-response op2 documentation"
+
+[inspector finished]

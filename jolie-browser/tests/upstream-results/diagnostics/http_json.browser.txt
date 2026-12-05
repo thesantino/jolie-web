@@ -1,0 +1,11 @@
+SAME AB false
+SAME BA false
+<<<AB
+{"sameName":{"sameName":"","anArray":["Should be wrapped in an array"]}}
+>>>AB
+<<<BA
+{"sameName":{"sameName":"","anArray":["Should be wrapped in an array"]}}
+>>>BA
+
+[http_json finished]
+[worker error] Uncaught Error

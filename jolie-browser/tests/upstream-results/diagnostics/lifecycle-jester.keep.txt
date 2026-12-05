@@ -1,0 +1,33 @@
+[error] [Main -> Main -> jester.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (RuntimeException), throwing TypeMismatch
+[info] [Main -> Main -> jester.ol -> Main] Thrown unhandled fault: RuntimeException
+[info] Source location: /test/services/jester.ol:141
+[info] Content (if any):string = "jolie.runtime.embedding.EmbeddedServiceLoadingException: jolie.InterpreterException: jolie.lang.parse.ParserException: /services/jester/router.ol:34: error: File not found: jester_config.iol. Found term: jester_config.iol
+[info] 
+[info] 34:include "jester_config.iol"
+[info]            ^
+[info] "
+[info] ╰─── stackTrace:string = "jolie.runtime.embedding.EmbeddedServiceLoadingException: jolie.runtime.embedding.EmbeddedServiceLoadingException: jolie.InterpreterException: jolie.lang.parse.ParserException: /services/jester/router.ol:34: error: File not found: jester_config.iol. Found term: jester_config.iol
+[info] 
+[info] 34:include "jester_config.iol"
+[info]            ^
+[info] 
+[info] Caused by: jolie.runtime.embedding.EmbeddedServiceLoadingException: jolie.InterpreterException: jolie.lang.parse.ParserException: /services/jester/router.ol:34: error: File not found: jester_config.iol. Found term: jester_config.iol
+[info] 
+[info] 34:include "jester_config.iol"
+[info]            ^
+[info] 
+[info] Caused by: jolie.InterpreterException: jolie.lang.parse.ParserException: /services/jester/router.ol:34: error: File not found: jester_config.iol. Found term: jester_config.iol
+[info] 
+[info] 34:include "jester_config.iol"
+[info]            ^
+[info] 
+[info] Caused by: jolie.lang.parse.ParserException: /services/jester/router.ol:34: error: File not found: jester_config.iol. Found term: jester_config.iol
+[info] 
+[info] 34:include "jester_config.iol"
+[info]            ^
+[info] 
+[info] "
+[info] 
+FAILED (TypeMismatch): Internal server error
+
+[jester finished]

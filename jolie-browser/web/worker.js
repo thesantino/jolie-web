@@ -23,9 +23,10 @@
  * page: output, standard input, the persistent files (OPFS) and the virtual network.
  *
  * Messages from the page:
- *   start { name, source, node, relay, dir, stackTraces }   run a program; dir: its working
- *                                         directory (default "/"); stackTraces: logged errors include
- *                                         their stack trace (for diagnostics)
+ *   start { name, source, node, relay, dir, stackTraces, diagnostics, keepEmbedded }   run a program;
+ *                                         dir: its working directory (default "/"); stackTraces: logged
+ *                                         errors include their stack trace; diagnostics, keepEmbedded:
+ *                                         see jolie.compat.LocalChannelReference (all for diagnostics)
  *   exec { name, args, dir, port, node, relay }   run the jolie command as a process of another
  *                                         program (see processes.js): output and exit code go to port
  *   procEnded { id, code, error }         a process of this program was terminated, or failed
@@ -474,6 +475,8 @@ onmessage = async e => {
     switch (msg.type) {
         case "start": {
             if (msg.stackTraces) enableStackTraces();
+            if (msg.diagnostics) self.jolieDiagnostics = true;
+            if (msg.keepEmbedded) self.jolieKeepEmbedded = true;
             if (msg.node) nodeName = msg.node;
             if (msg.relay) startRelay(msg.relay);
             const preloadStart = performance.now();

@@ -7,7 +7,8 @@
         "test": "node run-browser.js",
         "selftest": "node --test lib/compare.test.js",
         "bench": "node bench.js",
-        "upstream": "node run-upstream.js"
+        "upstream": "node run-upstream.js",
+        "upstream-diagnose": "node diagnose-upstream.js"
     },
     "devDependencies": {
         "playwright": "^1.48.0"

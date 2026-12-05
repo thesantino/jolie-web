@@ -1,0 +1,11 @@
+[err] [diagnostics] a local channel found its interpreter garbage collected: RecService (Main -> Main -> rec-calls.ol -> Main -> RecService -> RecService)
+[error] [Main -> Main -> rec-calls.ol -> Main] Request-Response process for test threw an undeclared fault for that operation (IOException), throwing TypeMismatch
+[info] [Main -> Main -> rec-calls.ol -> Main] Thrown unhandled fault: IOException
+[info] Source location: /test/primitives/rec-calls.ol:93
+[info] Content (if any):string = "Sending Channel is closed"
+[info] ╰─── stackTrace:string = "java.io.IOException: Sending Channel is closed
+[info] "
+[info] 
+FAILED (TypeMismatch): Internal server error
+
+[rec-calls finished]

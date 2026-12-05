@@ -1,6 +1,6 @@
 # Jolie's own tests: what the failing units compare
 
-- date: 2026-12-05T11:52:09.336Z
+- date: 2026-12-05T12:21:03.542Z
 - tests: C:\Users\onitn\Desktop\jolie-web\jolie\test
 - JVM: Jolie 1.13.4  (C) 2006-2026 the Jolie developers
 - browser: Chromium 159.0.8154.6, build in C:\Users\onitn\Desktop\jolie-web\jolie\jolie-browser\target\teavm-js
@@ -69,7 +69,13 @@ Units: tools/jolie2openapi.ol. Checked: the four OpenAPI files generated as in t
       $.components.schemas.GetAddressRequest.properties: [name, surname] instead of [surname, name]
       $.components.schemas.GetPersonListResponse.properties.person: [items, type, minItems] instead of [minItems, type, items]
       … and 14 more
-- openapi2: equal as in the unit: false; compared with the expected JSON: different content: $.basePath is missing
+- openapi2: equal as in the unit: false; compared with the expected JSON: same content, keys in another order in 14 objects
+      $: [definitions, basePath, host, tags, swagger, paths, info, schemes] instead of [basePath, paths, host, schemes, definitions, swagger, info, tags]
+      $.paths: [/addresses, /people] instead of [/people, /addresses]
+      $.paths./people.get: [operationId, responses, produces, consumes, tags, parameters, description] instead of [produces, description, operationId, responses, parameters, tags, consumes]
+      $.paths./people.get.parameters[0]: [type, name, in, required] instead of [in, name, type, required]
+      $.paths./addresses.get: [operationId, responses, produces, consumes, tags, parameters, description] instead of [produces, description, operationId, responses, parameters, tags, consumes]
+      … and 9 more
 - level0-openapi3: equal as in the unit: false; compared with the expected JSON: same content, keys in another order in 14 objects
       $: [openapi, servers, tags, info, paths, components] instead of [components, servers, openapi, paths, info, tags]
       $.components.schemas: [GetAddressRequest, GetPersonListResponse, ErrorType, GetPersonListRequest, GetAddressResponse] instead of [GetAddressResponse, GetPersonListRequest, ErrorType, GetAddressRequest, GetPersonListResponse]
